@@ -36,7 +36,7 @@ export default function StreamarrSheets(props) {
   const details = overlay.details || {}
   const media = details.mediaInfo || {}
   const externalIds = details.externalIds || {}
-  const imdbId = externalIds.imdbId || (item.ProviderIds && item.ProviderIds.Imdb) || item._seerrImdbId || null
+  const imdbId = overlay.imdbId || externalIds.imdbId || (item.ProviderIds && item.ProviderIds.Imdb) || item._seerrImdbId || null
   const tvdbId = media.tvdbId != null ? media.tvdbId : externalIds.tvdbId != null ? externalIds.tvdbId : item.ProviderIds && item.ProviderIds.Tvdb != null ? Number(item.ProviderIds.Tvdb) : null
   const tmdbId = overlay.mediaId || null
   const title = item.Name || details.title || details.name || null

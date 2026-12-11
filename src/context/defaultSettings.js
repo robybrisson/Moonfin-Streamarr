@@ -308,7 +308,7 @@ export const defaultSettings = {
 	showLoadingAnimationText: true,
 	watchedIndicatorBehavior: 'always',
 	showPosterLabels: true,
-	cardFocusZoom: true,
+	cardFocusZoom: false,
 	useDetailedSubHeadings: true,
 	showMediaDetailsOnLibraryPage: true,
 	libraryCardTitles: true,

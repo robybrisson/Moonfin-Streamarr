@@ -170,6 +170,7 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
   const metadata = [it._calendarDate && it.Subtitle, metadataLine(it)].filter(Boolean).join(' • ')
   const overview = overviewOf(it)
   const expands =
+    s.cardFocusZoom !== false &&
     !isStatic &&
     !isSquare &&
     (!!(metadata || it.CommunityRating || overview) || it.Type === 'Genre' || it.Type === 'CollectionFolder' || !!it.isLibraryTile || it._external === true || it._seerr === true)

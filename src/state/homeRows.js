@@ -714,21 +714,21 @@ export const planHomeRows = (libraries, tried = null) => {
   const custom = !isKidsMode(s) && s.useMoonfinPlugin ? s.customHomeRows || [] : []
   custom.filter((r) => r && r.enabled).forEach((r) => sections.push({ id: `external-${r.id}`, custom: r }))
 
-  // Streamarr fork: the discovery rows and the My Library row are not user-configurable rows.
-  // They sit after the in-progress/unwatched rows (Continue Watching, Next Up, Recently Added)
-  // and before the rest, so a finished title never sits above them (row ordering rule). A row
-  // the layout already enables is not added twice.
+  // Streamarr fork: Home is Seerr's Discover view under the in-progress rows.
+  // The discovery rows are not user-configurable rows. They sit after the
+  // in-progress/unwatched rows (Continue Watching, Next Up, Recently Added)
+  // and before the rest, so a finished title never sits above them (row
+  // ordering rule). Upcoming sits last because it can't be watched yet. A row
+  // the layout already enables is not added twice. There is no My Library row:
+  // Roby reaches his libraries from the left nav.
   if (!isKidsMode(s)) {
     const inProgress = ['resume', 'nextup', 'continue-nextup', 'latest-media', 'recently-released']
     let at = 0
     sections.forEach((section, i) => {
       if (inProgress.indexOf(section.id) >= 0) at = i + 1
     })
-    const discovery = ['seerr_trending', 'seerr_popular_series', 'seerr_popular_movies']
+    const discovery = ['seerr_trending', 'seerr_new_movies', 'seerr_new_series', 'seerr_popular_movies', 'seerr_popular_series', 'seerr_movie_genres', 'seerr_series_genres', 'seerr_networks', 'seerr_studios', 'seerr_upcoming_movies', 'seerr_upcoming_series']
     const added = discovery.filter((id) => !sections.some((section) => section.id === id)).map((id) => ({ id }))
-    if (!sections.some((section) => section.id === 'library-tiles' || section.id === 'streamarr-my-library')) {
-      added.push({ id: 'streamarr-my-library' })
-    }
     sections.splice(at, 0, ...added)
   }
 
@@ -736,8 +736,8 @@ export const planHomeRows = (libraries, tried = null) => {
   if (!tried) noteHomePlan(sections)
   // The Streamarr library never feeds a Home row: not the latest-media rows, not the library
   // tiles. It stays in Jellyfin for the web picker on PC. Music is out too — Roby doesn't
-  // listen to music from Moonfin, so no Music rows and no Music card in the My Library row.
-  // Music stays in Jellyfin with its left-nav entry if he ever wants it.
+  // listen to music from Moonfin, so no Music rows. Music stays in Jellyfin with its left-nav
+  // entry if he ever wants it.
   const ownLibs = (libraries || []).filter((lib) => !isStreamarrLibrary(lib)
     && String(lib.CollectionType || '').toLowerCase() !== 'music')
   const ctx = {
@@ -798,7 +798,6 @@ const loadSectionRows = async (section, ctx) => {
     return [pageable(row(section.id, fav.title(), itemsOf(res), fav.type), res, ROW_LIMIT, readHead)]
   }
   if (section.id === 'mdblist_watching_now') return loadWatchingNow(ctx)
-  if (section.id === 'streamarr-my-library') return [row('streamarr-my-library', $L('My Library'), libraryTiles(ctx), 'landscape', { isLibraryRow: true })]
   if (isPickedRow(section)) return loadPicked(ctx, section)
   if (isSeerrSliderRow(section)) return loadSlider(ctx, section)
   if (SEERR_SECTION_TO_CONFIG[section.id]) return loadSeerr(ctx, section)
@@ -817,7 +816,6 @@ const SECTION_TITLES = {
   'continue-nextup': () => $L('Continue Watching & Next Up'),
   nextup: () => $L('Next Up'),
   'library-tiles': () => $L('My Media'),
-  'streamarr-my-library': () => $L('My Library'),
   librarybuttons: () => $L('Library Buttons'),
   collections: () => $L('Collections'),
   genres: () => $L('Genres'),

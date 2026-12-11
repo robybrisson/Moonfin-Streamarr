@@ -57,15 +57,17 @@ export const getSeerrHomeRowConfigs = () => [
 	{id: 'myRequests', title: $L('Recent Requests'), type: 'request', cardType: 'portrait'},
 	{id: 'yourWatchlist', title: $L('Your Watchlist'), type: 'media', cardType: 'portrait'},
 	{id: 'recentlyAdded', title: $L('Recently Added'), type: 'media', cardType: 'portrait'},
-	{id: 'trending', title: $L('Trending Now'), type: 'media', cardType: 'portrait'},
+	{id: 'trending', title: $L('Trending'), type: 'media', cardType: 'portrait'},
+	{id: 'newMovies', title: $L('New Movies'), type: 'media', cardType: 'portrait'},
+	{id: 'newTv', title: $L('New Series'), type: 'media', cardType: 'portrait'},
 	{id: 'popularMovies', title: $L('Popular Movies'), type: 'media', cardType: 'portrait'},
-	{id: 'popularTv', title: $L('Popular TV Shows'), type: 'media', cardType: 'portrait'},
+	{id: 'popularTv', title: $L('Popular Series'), type: 'media', cardType: 'portrait'},
 	{id: 'upcomingMovies', title: $L('Upcoming Movies'), type: 'media', cardType: 'portrait'},
-	{id: 'upcomingTv', title: $L('Upcoming TV Shows'), type: 'media', cardType: 'portrait'},
-	{id: 'genreMovies', title: $L('Browse Movies by Genre'), type: 'genre', mediaType: 'movie', cardType: 'landscape'},
-	{id: 'genreTv', title: $L('Browse TV by Genre'), type: 'genre', mediaType: 'tv', cardType: 'landscape'},
-	{id: 'studios', title: $L('Browse by Studio'), type: 'studio', cardType: 'logo'},
-	{id: 'networks', title: $L('Browse by Network'), type: 'network', cardType: 'logo'}
+	{id: 'upcomingTv', title: $L('Upcoming Series'), type: 'media', cardType: 'portrait'},
+	{id: 'genreMovies', title: $L('Movie Genres'), type: 'genre', mediaType: 'movie', cardType: 'landscape'},
+	{id: 'genreTv', title: $L('Series Genres'), type: 'genre', mediaType: 'tv', cardType: 'landscape'},
+	{id: 'studios', title: $L('Studios'), type: 'studio', cardType: 'logo'},
+	{id: 'networks', title: $L('Networks'), type: 'network', cardType: 'logo'}
 ];
 
 // Maps the plugin's home section names to the local Seerr row config ids
@@ -76,6 +78,8 @@ export const SEERR_SECTION_TO_CONFIG = {
 	seerr_watchlist: 'yourWatchlist',
 	seerr_recently_added: 'recentlyAdded',
 	seerr_trending: 'trending',
+	seerr_new_movies: 'newMovies',
+	seerr_new_series: 'newTv',
 	seerr_popular_movies: 'popularMovies',
 	seerr_popular_series: 'popularTv',
 	seerr_upcoming_movies: 'upcomingMovies',
@@ -250,6 +254,9 @@ const normalizeNetworkItem = (network) => ({
 });
 
 export const fetchSeerrHomeRow = async (rowId, {userId} = {}) => {
+	// Today's date (UTC) bounds the New rows to titles already released, so a
+	// future-dated title can't sort to the top of "new".
+	const today = () => new Date().toISOString().slice(0, 10);
 	try {
 		switch (rowId) {
 			case 'shortcuts': {
@@ -262,6 +269,10 @@ export const fetchSeerrHomeRow = async (rowId, {userId} = {}) => {
 			}
 			case 'trending':
 				return ((await seerrApi.trending(1)).results || []).slice(0, HOME_ROW_LIMIT).map(normalizeMediaItem);
+			case 'newMovies':
+				return (((await seerrApi.discoverFiltered('movie', {sortBy: 'primary_release_date.desc', releaseDateLte: today()})).results || []).slice(0, HOME_ROW_LIMIT).map(normalizeMediaItem));
+			case 'newTv':
+				return (((await seerrApi.discoverFiltered('tv', {sortBy: 'first_air_date.desc', releaseDateLte: today()})).results || []).slice(0, HOME_ROW_LIMIT).map(normalizeMediaItem));
 			case 'recentlyAdded':
 				return (await hydrateRecentlyAddedItems((await seerrApi.getRecentlyAdded(HOME_ROW_LIMIT)).results || [])).map(normalizeMediaItem);
 			case 'yourWatchlist': {

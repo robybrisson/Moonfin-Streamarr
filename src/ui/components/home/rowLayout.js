@@ -1,6 +1,6 @@
 // Where Home's rows and their loading placeholders sit, in pixels. No imports beyond the pure layout
 // helpers, so its check runs in node.
-import { isCarouselRow, modernCardMetrics, MODERN_CAPTION_ROOM } from './modernCardLayout.js'
+import { isCarouselRow, modernCardMetrics, MODERN_CAPTION_ROOM, compactPosterSize } from './modernCardLayout.js'
 import { classicCardSize } from './rowPeek.js'
 
 // Any line without a height of its own sits on a 33px line.
@@ -20,7 +20,7 @@ export const rowBox = (row, look, s, { first = false, firstMargin = 40, extraH =
     const subtitleY = top + LINE + 16 - 12
     const scrollerY = top + LINE + 16 + (sub ? LINE - 12 + 12 : 0)
     const cardsY = scrollerY + 20
-    const tallest = (row.cards || []).reduce((h, c) => Math.max(h, c.h), 0) || classicCardSize('portrait', s.homeRowsPosterSize).height
+    const tallest = (row.cards || []).reduce((h, c) => Math.max(h, c.h), 0) || classicCardSize('portrait', row.compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize).height
     // The art, then a home card's text, 16px over at least 86px, or off Home a 33px line padded
     // 10px, with a second one 4px under a series name.
     const second = (row.cards || []).some((c) => c.line2)
@@ -33,7 +33,8 @@ export const rowBox = (row, look, s, { first = false, firstMargin = 40, extraH =
   const subtitleY = top + 6 + LINE + 1 + 2
   const scrollerY = top + 6 + LINE + 1 + (sub ? 2 + LINE : 0)
   const cardsY = scrollerY + 10
-  const imageH = modernCardMetrics({ posterSize: s.homeRowsPosterSize }).imageHeight
+  // A compact row's lane is sized to its stepped-down cards, so the row actually gets shorter.
+  const imageH = modernCardMetrics({ posterSize: row.compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize }).imageHeight
   const tallest = (row.cards || []).reduce((h, c) => Math.max(h, c.h), 0) || imageH
   const content = carousel ? tallest : Math.max(imageH + MODERN_CAPTION_ROOM, tallest + extraH)
   const laneH = 10 + content + look.modernItemsBottom

@@ -177,7 +177,7 @@ function FullHome(props) {
         if (kept && kept.look === L) return kept.row
         const tiles = r.isTileRow || r.isGameRow
         const watching = r.isWatchingNowRow
-        const row = tiles ? shapeTileRow(r, L, st) : watching ? shapeWatchingRow(r, L, st) : r.isPlaceholder ? { ...r, cards: [], seeAll: null } : shapeRow(r, L, st)
+        const row = tiles ? shapeTileRow(r, L, st) : watching ? shapeWatchingRow(r, L, st) : r.isPlaceholder ? { ...r, cards: [], seeAll: null } : shapeRow({ ...r, compact: true }, L, st)
         row.box = tiles ? tileRowBox(row, st) : watching ? watchingRowBox(row, L) : rowBox(row, L, st)
         row.look = L
         row.band = showsBand(rt, id)

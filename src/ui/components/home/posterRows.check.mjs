@@ -44,6 +44,17 @@ assert.ok(allPosterCard.h > allPosterCard.w, `All rows poster card is ${allPoste
 const wideCard = cardsOf({ ...classic, homeRowsImageType: 'thumb' })[0]
 assert.ok(wideCard.w > wideCard.h, `wide card is ${wideCard.w}x${wideCard.h}`)
 
+// Fork: a compact row shapes posters one step down with the tighter gap, and peeks half a compact card.
+const compactCards = shapeRow({ id: 'x', key: 'x', type: 'poster', items: [movie, movie], compact: true }, { style: 'modern' }, { ...classic, homeRowsStyle: 'v2' }).cards
+assert.equal(compactCards[0].w, 192)
+assert.equal(compactCards[0].h, 288)
+assert.equal(compactCards[1].x, 192 + 16)
+const compactClassicCard = shapeRow({ id: 'resume', key: 'resume', type: 'landscape', items: [movie], compact: true }, look, classic).cards[0]
+assert.equal(compactClassicCard.w, 192)
+assert.equal(compactClassicCard.h, 288)
+assert.equal(rowPeekHeight({ ...peek, homeRowsStyle: 'v2' }, { id: 'x', type: 'poster', compact: true }), 50 + 288 / 2)
+assert.equal(rowPeekHeight(peek, { id: 'resume', type: 'landscape', compact: true }), 69 + 288 / 2)
+
 // An episode on a Home poster card shows its series poster, or the season poster the server named, else its still.
 const episode = { _serverUrl: 'http://server', Id: 'e1', Type: 'Episode', Name: 'Pilot', SeriesId: 's1', SeriesPrimaryImageTag: 'tag', ImageTags: { Primary: 'still' } }
 const image = (it, opts = {}) => classicCard(it, 0, { s: classic, cardType: 'portrait', imageType: 'poster', ...opts }).image

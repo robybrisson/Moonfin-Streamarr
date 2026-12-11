@@ -27,7 +27,8 @@ const smartLook = (look) => {
 }
 const smartRow = (look, key, title, items, type) => {
   const s = settings.all()
-  const row = shapeRow({ key, id: key, title: title || '', subtitle: '', type: type || 'poster', items: (items || []).map((c) => c.raw || c) }, look, s)
+  // Library rows run the same compact sizing as Home rows (one poster step down, tighter gap).
+  const row = shapeRow({ key, id: key, title: title || '', subtitle: '', type: type || 'poster', items: (items || []).map((c) => c.raw || c), compact: true }, look, s)
   row.box = rowBox(row, look, s)
   return row
 }

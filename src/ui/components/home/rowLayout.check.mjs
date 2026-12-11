@@ -27,6 +27,14 @@ assert.equal(media.laneH, 10 + 360 + 89 + 24)
 // The row spacing slider adds its margin under each row.
 assert.equal(rowBox({ id: 'x', cards: [{ h: 360 }] }, { ...carousel, spacing: 34 }, s).h, 1078 + 34)
 
+// Fork: a compact row runs one poster step down with the tighter gap — Modern and Classic.
+const compactModern = rowBox({ id: 'x', compact: true, cards: [{ h: 288 }] }, { style: 'modern', modernItemsBottom: 24, spacing: 0 }, s)
+assert.equal(compactModern.laneH, 10 + 288 + 89 + 24)
+assert.equal(compactModern.h, 40 + compactModern.laneH)
+const compactClassic = rowBox({ id: 'x', compact: true, cards: [{ h: 288 }] }, { style: 'classic', spacing: 20 }, { ...s, homeRowsStyle: 'v1' })
+assert.equal(compactClassic.laneH, 20 + 288 + 102 + 20)
+assert.equal(compactClassic.h, 49 + compactClassic.laneH + 20)
+
 // Classic: 28px title on a 33px line, 16px under it, the cards 20px into the lane.
 const classic = rowBox({ id: 'x', cards: [{ h: 360 }] }, { style: 'classic', spacing: 20 }, { ...s, homeRowsStyle: 'v1' })
 assert.equal(classic.cardsY, 69)

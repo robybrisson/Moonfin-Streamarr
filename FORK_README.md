@@ -1,0 +1,191 @@
+# Moonfin fork — Streamarr Play + Seerr Discover Home
+
+A fork of [Moonfin](https://github.com/Moonfin-Client/Smart-TV) 3.1.1
+(Smart-TV app, SolidJS/Vite) that turns Moonfin into a Stremio-style
+front end for [Streamarr](https://github.com/robybrisson/streamarr):
+browse Seerr's catalogue, hit Play, and watch a torrent stream now —
+while Streamarr also requests it for your library. The Home page is
+Seerr's Discover view, not a list of libraries.
+
+Branch: `streamarr-fork`. Upstream: Moonfin-Client/Smart-TV.
+Checks: `npm run check` (230 checks, all passing at the time of writing).
+
+## What the fork adds
+
+### Streamarr Play (needs a Streamarr server)
+
+- **Play button** on title pages (first in the action row), next to
+  **Add to library**. Play shows the stream options on the page —
+  quality, size, seeders, auto-pick "Best" — then plays in place.
+  Per-row play is available too. Play also adds the title to
+  Sonarr/Radarr, so watching it *is* requesting it.
+- **Per-episode source resolution**: each episode plays from the
+  downloaded library file if Sonarr has it, else streams via
+  Streamarr. The switch is invisible — a chain can run
+  stream → file → file → stream without the viewer noticing.
+- **Next-episode continuity**: a "Play next episode" prompt near the
+  end keeps the same release group and quality as the episode just
+  watched (unless the downloaded copy is already there). The next
+  episode's stream is prefetched/buffered while the current one plays.
+- **Buffering stats** while a stream starts: seeds connected, download
+  speed, MB buffered vs MB needed before playback starts, estimated
+  time to start, and a **Try next stream** button.
+- **One-click Add to library**: the first click submits immediately
+  with the default profile (Flexible 1080p) and default seasons — no
+  confirmation popup. The full profile/season sheet is on long-press
+  and on season cards. The sheet stays invisible while it loads and
+  only appears when the request needs the viewer (Sonarr match pick,
+  quota block, failed lookup).
+- **Stream sheet performance**: the sheet draws only the rows near
+  the viewport (it used to lay out all ~230 stream rows twice per
+  focus move, which felt like the UI reloading data on every move).
+  Adult releases are rejected from the resolver results, and the
+  focused row / Play-best button follow the theme accent.
+- **No Streamarr library in Moonfin**: the Streamarr Jellyfin library
+  is hidden from Home and the left nav. It stays in Jellyfin for the
+  PC picker. Stream and library quality are separate tracks — a fast
+  stream never downgrades the Sonarr/Radarr library copy.
+
+### Home is Seerr Discover (works without Streamarr)
+
+This part needs only **Seerr + the Moonfin Server plugin** — no
+Streamarr server. If you run Moonfin + Seerr and want this Home, this
+is the feature to take:
+
+- Home rows are Seerr's Discover rows under the in-progress rows:
+  Trending, New Movies, New Series, Popular Movies, Popular Series,
+  Movie Genres, Series Genres, Networks, Studios, Upcoming Movies,
+  Upcoming Series (Upcoming last — it can't be watched yet). The "My
+  Library" row is gone; libraries live in the left nav.
+- **Row order**: Continue Watching / Next Up / Recently Added first,
+  then the Discover rows, watched/completed below — a finished title
+  never sits above something you can watch.
+- **Denser rows**: smaller cards, more across (8 at 1920 wide),
+  closer to Seerr's discover density.
+- **Focus Expansion off by default**: the focused card no longer
+  grows (poster to wide art), which lagged scrolling on the TV.
+  The toggle stays in Settings ("Focus Expansion Animation").
+- **Music hidden from Home** (it stays in Jellyfin with its left-nav
+  entry).
+- Title-page headings are de-Seerred: About / Recommendations /
+  Similar, no "Seerr" prefix.
+- The only Streamarr reference in the Home code is filtering the
+  Streamarr library out of Home rows — everything else is pure
+  Seerr + plugin.
+
+### Installing over stock Moonfin (inherited state)
+
+The release build installs over production Moonfin (same app id, so
+settings and login carry over). Two fork behaviours exist specifically
+because a profile carried over from stock Moonfin disagrees with the
+fork's defaults:
+
+- **Focus Expansion migration**: stock's default was on, so a carried
+  profile stores it on and the fork's off default never takes effect.
+  After the login pull, the fork flips a stored `true` to `false`
+  once per device and pushes it back to the server profile, so it
+  sticks. The Settings toggle still turns it back on.
+- **Own browse-cache key**: the fork keeps its own stored Home cache
+  (`browse_cache_streamarr_v1`) instead of stock's (`browse_cache_v6`,
+  cleaned up as stale). Stock's cache was written without the Discover
+  rows, and Home restored it and re-saved it with a fresh timestamp,
+  so the Discover rows never loaded. A fresh key means the first
+  launch after installing the fork loads Home fresh.
+
+## Prerequisites
+
+- **Jellyfin** with the **Moonfin Server plugin** (Moonbase) and
+  **Seerr** connected through it. The fork reads discovery, requests
+  and settings sync through the plugin.
+- For the Play features only: a running
+  [Streamarr](https://github.com/robybrisson/streamarr) server (API +
+  range server) on your LAN, plus Sonarr, Radarr and qBittorrent
+  behind it.
+- For installing on a TV: an LG webOS TV with **Developer Mode**
+  enabled, and the webOS CLI (`@webos-tools/cli`, provides
+  `ares-package`, `ares-install`, `ares-launch`) on the machine that
+  packages/installs. The Developer Mode session lasts ~1000 hours;
+  expiry (or 10 offline reboots) disables Developer Mode and
+  uninstalls sideloaded apps. The release flavor renews the session
+  whenever Moonfin is opened (its Luna service calls the renewal);
+  the test flavor has no service and does not renew. Never toggle
+  Developer Mode itself off — that removes all sideloaded apps.
+
+## Configure the Streamarr URL
+
+In the TV app: **Settings → Account → Streamarr Address**. Type the
+base URL of your Streamarr API server (e.g. `http://192.168.1.100:8902`)
+and save — the Streamarr client reads it live on every call, so no
+restart is needed. Empty falls back to the built-in placeholder default
+(`http://192.168.1.100:8902`); change it to your own. Only the Play features use it; Home, browsing and Add to
+library work without a Streamarr server.
+
+## Build
+
+Fork [Moonfin-Client/Smart-TV](https://github.com/Moonfin-Client/Smart-TV)
+on GitHub first (the fork keeps the `Smart-TV` repo name), then:
+
+```sh
+git clone https://github.com/<you>/Smart-TV.git
+cd Smart-TV
+git checkout streamarr-fork
+npm install
+npm run check        # 230 checks — keep them green
+```
+
+## Package
+
+```sh
+npm run package:webos   # vite builds (legacy + modern) + ares-package
+```
+
+Two flavors come out of `scripts/package.mjs`:
+
+- **Test** — app id `org.moonfin.solidtv`, title "Moonfin SolidTV",
+  installs *beside* production Moonfin with a fresh profile, and
+  ships **without** the Luna service (no dev-mode renewal).
+- **Release** — app id `org.moonfin.webos`, installs *over*
+  production Moonfin (settings/login carry over), with the Luna
+  service included (`org.moonfin.webos.service`).
+
+`ares-package` must be installed on the machine that runs the package
+step. If your build machine lacks it, run the vite builds there, copy
+`out/webos-release` + `packaging/webos/service` to a machine with the
+webOS CLI, and run
+`ares-package --no-minify -o <dir> webos-release webos/service` there.
+
+## Install on the TV
+
+```sh
+ares-install --device <your-tv> Moonfin_webOS_v3.1.1.ipk
+ares-launch --device <your-tv> org.moonfin.webos
+```
+
+Register the TV first (`ares-setup-device` / the webOS CLI device
+manager): the TV's Developer Mode app shows its address, and the
+pairing key is the passphrase-protected key the Developer Mode app
+issues — the passphrase is case-sensitive. On first launch, point the
+app at your Jellyfin server (type the address by hand if
+auto-discovery comes up empty). A stock Moonfin IPK of the same
+version is a safe rollback: it installs over the fork and restores
+stock behaviour.
+
+A desktop smoke test without a TV: serve `out/webos-release` over
+plain HTTP (e.g. `python3 -m http.server`) and open it in a desktop
+browser pointed at your Jellyfin. The app stage is fixed at
+1920×1080 — zoom out if the footer is cut off. The fork is built on
+the Smart-TV (TV app) code, not the web app's Flutter code, so it
+cannot run inside Moonfin's web app.
+
+## Known gaps
+
+- Stream duration is not reported, so the Next Up prompt only fires
+  at `onEnded` (the Next Up card never shows for streams).
+- The 50 MB start threshold is hardcoded in the Player; the API
+  should expose a `buffer_threshold_bytes`.
+- A failed Streamarr health probe is cached for the session, so a
+  server that comes back up mid-session still reads as unavailable
+  until the app restarts.
+- No watchdog yet: a stalled stream doesn't automatically fall
+  through to the next stream in the ranked list (the "Try next
+  stream" button is the manual path).

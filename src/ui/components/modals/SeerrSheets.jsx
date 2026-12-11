@@ -35,7 +35,7 @@ export default function SeerrSheets(props) {
   const [kbOn, setKbOn] = createSignal(false)
   const overlay = props.seerr || {}
   const item = props.item || {}
-  const S = { dialog: null, picker: null, busy: false, autoSubmit: false, details: overlay.details || null, layout: { focusables: [] }, top: null }
+  const S = { dialog: null, picker: null, busy: false, autoSubmit: false, quiet: false, details: overlay.details || null, layout: { focusables: [] }, top: null }
   let root
   let kb
   let alive = true
@@ -120,6 +120,7 @@ export default function SeerrSheets(props) {
       if (!alive || S.dialog !== g) return
       g.lookupFailed = true
       g.focus = 'next'
+      S.quiet = false
       return render()
     }
     if (!alive || S.dialog !== g) return
@@ -127,6 +128,7 @@ export default function SeerrSheets(props) {
     // Seerr's own modal shows the first six, which is where the right one lands.
     g.matches = found.slice(0, 6)
     g.focus = !g.matches.length ? 'next' : `match:${g.matches[0].tvdbId}`
+    S.quiet = false
     render()
   }
   const leaveMatches = () => {
@@ -167,7 +169,7 @@ export default function SeerrSheets(props) {
   const tryAutoSubmit = () => {
     if (!S.dialog || S.dialog.kind !== 'request') return
     if (requestState().canSubmit) submitRequest()
-    else S.autoSubmit = false
+    else { S.autoSubmit = false; S.quiet = false; render() }
   }
   const submitRequest = async () => {
     const g = S.dialog
@@ -442,6 +444,10 @@ export default function SeerrSheets(props) {
   // Draws the dialog and the picker over it from their state. A body taller than the screen
   // scrolls to keep the focused control in view.
   function render() {
+    // One-click Add to library stays invisible while it loads: the sheet only
+    // appears if the request needs the user (a match pick, a quota block, a
+    // failed lookup). The toast still confirms the submit.
+    if (S.quiet) return
     const t = theme()
     const g = S.dialog
     const focusId = g && !S.picker ? g.focus : null
@@ -605,6 +611,7 @@ export default function SeerrSheets(props) {
   else if (id === 'seerrRequest' || id === 'seerrRequest4k') openRequest(id === 'seerrRequest4k')
   else if (id === 'seerrRequestQuick' || id === 'seerrRequest4kQuick') {
     S.autoSubmit = true
+    S.quiet = true
     openRequest(id === 'seerrRequest4kQuick')
   }
   else if (id === 'seerrRequestSeason') openRequest(false, props.season > 0 ? props.season : null)

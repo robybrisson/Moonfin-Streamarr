@@ -606,6 +606,22 @@ const pullFromServer = async (serverUrl, token) => {
 
 const syncFromServer = sharePending((serverUrl, token) => `${serverUrl}|${token}`, pullFromServer)
 
+// The fork defaults Focus Expansion off, but a profile carried over from stock Moonfin already
+// stores it on (stock's default was on), so the new default never takes effect there — the
+// focused card keeps growing and scrolling lags. Once per device, a stored on becomes off, after
+// the login pull, so the change pushes back to the server profile and sticks. The toggle in
+// Settings still turns it back on.
+const FORK_ZOOM_MIGRATION_KEY = 'streamarrForkZoomMigrated'
+const migrateForkFocusZoom = async () => {
+  try {
+    if (await getFromStorage(FORK_ZOOM_MIGRATION_KEY)) return
+    if (settings.get('cardFocusZoom') === true) settings.set('cardFocusZoom', false)
+    await saveToStorage(FORK_ZOOM_MIGRATION_KEY, true)
+  } catch (e) {
+    console.warn('[settingsSync] focus zoom migration failed:', e.message)
+  }
+}
+
 // Tracks which servers went through the first plugin detection, so a server without the
 // plugin isn't probed on every sign-in.
 const PLUGIN_SYNC_INIT_KEY = 'pluginSyncInitialized'
@@ -658,6 +674,10 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
   } finally {
     running[key] = false
     holdPushesForLoginSync = false
+    // After the pull: a profile carried over from stock Moonfin stores Focus Expansion on,
+    // which the fork's off default never reaches. Migrate it once here, before the queued
+    // push goes out, so the off value lands on the server profile too.
+    await migrateForkFocusZoom()
     // Anything queued while the pull ran goes out now with the merged settings.
     if (pendingPush && !pushTimer) pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
     applyLogging()

@@ -276,10 +276,10 @@ export const layoutSections = (d, contentW, top) => {
   if (sr && sr.pieces) {
     seerrRows(sr).forEach((r) => rows.push(r))
     if (sr.pieces.recommendations) {
-      rows.push(scrollRowFor('seerrRecs', 'media', `${sr.displayName} · ${$L('Recommendations')}`, (sr.recommendationCards || []).map((x, j) => mediaCell('sr', x, j, { s })), 24))
+      rows.push(scrollRowFor('seerrRecs', 'media', $L('Recommendations'), (sr.recommendationCards || []).map((x, j) => mediaCell('sr', x, j, { s })), 24))
     }
     if (sr.pieces.similar) {
-      rows.push(scrollRowFor('seerrSim', 'media', `${sr.displayName} · ${$L('Similar')}`, (sr.similarCards || []).map((x, j) => mediaCell('ss', x, j, { s })), 24))
+      rows.push(scrollRowFor('seerrSim', 'media', $L('Similar'), (sr.similarCards || []).map((x, j) => mediaCell('ss', x, j, { s })), 24))
     }
   }
   // The rows start 8px in. A media row that comes first keeps its own 40px.

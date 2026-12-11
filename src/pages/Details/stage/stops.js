@@ -73,10 +73,10 @@ export const rowStops = (v) => {
   if (pieces.facts) rows.push({ id: 'stage-seerr-facts', block: 'seerrFacts', panel: 'facts' })
   if (pieces.streaming) rows.push({ id: 'stage-seerr-streaming', block: 'streaming', panel: 'streaming' })
   if (pieces.recommendations) {
-    rows.push({ id: 'stage-seerr-recommendations', block: 'seerrRows', title: `${sr.displayName} · ${$L('Recommendations')}`, kind: 'poster', ...POSTER_ROOM, entries: (sr.recommendationCards || []).map(poster(server, s, true)) })
+    rows.push({ id: 'stage-seerr-recommendations', block: 'seerrRows', title: $L('Recommendations'), kind: 'poster', ...POSTER_ROOM, entries: (sr.recommendationCards || []).map(poster(server, s, true)) })
   }
   if (pieces.similar) {
-    rows.push({ id: 'stage-seerr-similar', block: 'seerrRows', title: `${sr.displayName} · ${$L('Similar')}`, kind: 'poster', ...POSTER_ROOM, entries: (sr.similarCards || []).map(poster(server, s, true)) })
+    rows.push({ id: 'stage-seerr-similar', block: 'seerrRows', title: $L('Similar'), kind: 'poster', ...POSTER_ROOM, entries: (sr.similarCards || []).map(poster(server, s, true)) })
   }
   return rows
 }

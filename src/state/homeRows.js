@@ -735,8 +735,11 @@ export const planHomeRows = (libraries, tried = null) => {
   const audioSort = apiSortBy(s.audioRowsSortBy || 'SortName')
   if (!tried) noteHomePlan(sections)
   // The Streamarr library never feeds a Home row: not the latest-media rows, not the library
-  // tiles. It stays in Jellyfin for the web picker on PC.
-  const ownLibs = (libraries || []).filter((lib) => !isStreamarrLibrary(lib))
+  // tiles. It stays in Jellyfin for the web picker on PC. Music is out too — Roby doesn't
+  // listen to music from Moonfin, so no Music rows and no Music card in the My Library row.
+  // Music stays in Jellyfin with its left-nav entry if he ever wants it.
+  const ownLibs = (libraries || []).filter((lib) => !isStreamarrLibrary(lib)
+    && String(lib.CollectionType || '').toLowerCase() !== 'music')
   const ctx = {
     s,
     tried: !!tried,

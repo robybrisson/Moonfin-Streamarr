@@ -91,10 +91,12 @@ const spinnerBox = (d, x, y, w) => {
   return dp(36) + 2 * dp(16)
 }
 
-// A focusable row: a solid fill in the text color with an accent hairline when focused, and a
-// clear hairline otherwise so nothing moves when focus lands.
+// A focusable row: an accent-tinted dark fill with an accent hairline when
+// focused, and a clear hairline otherwise so nothing moves when focus lands.
+// (NOT navFocusFill: it renders near-white in this theme, and the row text
+// is light, so a focused row came out white-on-white with invisible text.)
 const focusRow = (d, x, y, w, h, on) => {
-  d.rect(x, y, w, h, dp(8), on ? d.t.navFocusFill : '#00000000', 1, on ? d.t.accent : '#00000000')
+  d.rect(x, y, w, h, dp(8), on ? d.t.accentA(0.22) : '#00000000', 1, on ? d.t.accent : '#00000000')
 }
 
 // A dialog button: a filled block, the primary one in its color, with an accent ring on focus.
@@ -187,7 +189,7 @@ export const streamDialog = ({ t, s, focusId, scroll, clipBody }) => coreDialog(
         row: row++, x, y, w, focusId: f,
         buttons: [
           { id: 'cancel', label: $L('Cancel') },
-          { id: 'playBest', label: $L('Play best'), primary: true, primaryColor: '#ff8f00', enabled: s.canPlayBest },
+          { id: 'playBest', label: $L('Play best'), primary: true, primaryColor: t.accent, enabled: s.canPlayBest },
         ],
       })
     }

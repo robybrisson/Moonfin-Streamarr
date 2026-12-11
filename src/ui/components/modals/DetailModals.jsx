@@ -6,6 +6,7 @@ import ItemMenu from './ItemMenu.jsx'
 import ArtworkModal from './ArtworkModal.jsx'
 import IdentifyModal from './IdentifyModal.jsx'
 import SeerrSheets from './SeerrSheets.jsx'
+import StreamarrSheets from './StreamarrSheets.jsx'
 import SubtitleSearch from './SubtitleSearch.jsx'
 import TrailerPicker from './TrailerPicker.jsx'
 import ReviewDialog from './ReviewDialog.jsx'
@@ -73,7 +74,7 @@ const hideFromResume = (a, item, serverType) => {
 const hideFromNextUp = (a, item, serverType) => (serverType === 'silo' ? a.hideFromNextUp(item).catch(() => {}) : hideFromResume(a, item, serverType))
 // The card menu, Seerr's sheets, the trailer picker, a review and Genres and Tags draw over the
 // nav. The other dialogs sit in the details page's own layer, under it.
-const OVER_NAV = { menu: true, seerr: true, trailers: true }
+const OVER_NAV = { menu: true, seerr: true, streamarr: true, trailers: true }
 // A Seerr card stands for a title the server doesn't hold, so the menu has nothing for it.
 const fromSeerr = (item) => Boolean(item._seerr || item._seerrRaw || item._seerrCredit) || String(item.Id || '').indexOf('seerr-') === 0
 const streamsOf = (ms, type) => ((ms && ms.MediaStreams) || []).filter((s) => s.Type === type)
@@ -666,6 +667,10 @@ export default function DetailModals(props) {
     raise('seerr', { action: id, seerr, item, season })
   }
 
+  // Streamarr's stream-options sheet for the same title. No watchlist toggle here; the sheet
+  // picks the episode and the stream itself.
+  h.openStreamarr = (seerr, item) => raise('streamarr', { seerr, item })
+
   // Seerr's genres, networks and tags, as rows under their headings.
   h.openSeerrTags = (details, mediaType, pick) => {
     const items = []
@@ -849,6 +854,15 @@ export default function DetailModals(props) {
           onSeerrClose={close}
           onSeerrRefresh={() => p.onSeerrRefresh && p.onSeerrRefresh()}
           onSeerrSwapping={() => p.onSeerrSwapping && p.onSeerrSwapping()}
+        />
+      </Match>
+      <Match when={mode() === 'streamarr'}>
+        <StreamarrSheets
+          ref={ref}
+          seerr={a().seerr}
+          item={a().item}
+          onStreamarrClose={close}
+          onStreamarrRefresh={() => p.onSeerrRefresh && p.onSeerrRefresh()}
         />
       </Match>
       <Match when={mode() === 'subsearch'}>

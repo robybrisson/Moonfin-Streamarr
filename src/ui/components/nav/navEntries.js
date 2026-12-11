@@ -10,6 +10,7 @@ import { goHome } from '../library/goHome.js'
 import { browseRefresh } from '../../../state/browseCache.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
+import { isStreamarrLibrary } from '../../../utils/streamarrLibrary.js'
 import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { isInGroup, state as partyState } from '../../../state/watchParty.js'
 import { friendsState } from './friends.js'
@@ -42,7 +43,8 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
   const kids = isKidsMode(s)
   const hasLiveTv = libraries.some(isLiveTvLibrary)
   const showLiveTv = !kids && s.showLiveTvButton !== false && hasLiveTv
-  const navLibraries = librariesForNav(libraries, showLiveTv, { hideLiveTv: kids })
+  // The Streamarr library stays for the web picker on PC, but it never shows in Moonfin's nav.
+  const navLibraries = librariesForNav(libraries, showLiveTv, { hideLiveTv: kids }).filter((lib) => !isStreamarrLibrary(lib))
   const friends = friendsTick >= 0 ? friendsState() : { social: false, badge: 0 }
   return {
     showShuffle: s.showShuffleButton !== false,

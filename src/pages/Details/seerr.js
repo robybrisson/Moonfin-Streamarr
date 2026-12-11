@@ -18,8 +18,8 @@ import { isPartRequestable } from '../Seerr/collectionParts.js'
 
 const IDLE_OVERLAY = {
   isActive: false, loading: false, details: null, statusPills: [], seasonMarkers: new Map(), similarCards: [], recommendationCards: [],
-  streamingProviders: [], pieces: {}, hasTabContent: false, showsRequest: false, showsRequest4k: false, showsReportIssue: false,
-  showsManage: false, showsManageSlot: false, showsWatchlist: false, showsSwapRelease: false, onWatchlist: false, displayName: 'Seerr',
+  streamingProviders: [], pieces: {}, hasTabContent: false, showsRequest: false, showsRequest4k: false, showsStreamPlay: false, showsReportIssue: false,
+  showsManage: false, showsManageSlot: false, showsWatchlist: false, showsSwapRelease: false, onWatchlist: false, imdbId: null, tvdbId: null, displayName: 'Seerr',
 }
 
 export const idleSeerr = () => ({ ...IDLE_OVERLAY })
@@ -99,7 +99,7 @@ const collectionOverlay = async (item, seerr) => {
     ...idle,
     showsRequest: true,
     offersRequest: true,
-    requestLabel: $L('Request Collection'),
+    requestLabel: $L('Add Collection to library'),
     collectionRequest: { parts, permissions: perms, quota: (quota && quota.movie) || null, servers: picks && Array.isArray(servers) ? servers : null },
   }
 }
@@ -211,8 +211,11 @@ const loadSeerrSide = async (item, showsSection) => {
     seasonMarkers, recommendationCards, similarCards, streamingProviders: providers, pieces,
     hasTabContent: Object.keys(pieces).some((k) => pieces[k]),
     offersRequest: hdOffer.canRequest, offersRequest4k: fourKOffer.canRequest, canCancelHd, canCancel4k,
-    requestLabel: hdOffer.wantsMore ? $L('Request More') : $L('Request'),
-    requestLabel4k: fourKOffer.wantsMore ? $L('Request More in 4K') : $L('Request 4K'),
+    requestLabel: hdOffer.wantsMore ? $L('Add more to library') : $L('Add to library'),
+    requestLabel4k: fourKOffer.wantsMore ? $L('Add more to library in 4K') : $L('Add to library in 4K'),
+    showsStreamPlay: true,
+    imdbId: target.imdbId || item.ProviderIds?.Imdb || null,
+    tvdbId: item.ProviderIds?.Tvdb ? Number(item.ProviderIds.Tvdb) : null,
     showsRequest: offersRequest || canCancelHd,
     showsRequest4k: fourKOffer.canRequest || canCancel4k,
     showsReportIssue: canReportIssue,

@@ -39,6 +39,7 @@ import { cssShift, fontFor, uiFont } from '../../ui/text.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
+import { resolve as streamarrResolve, prefetch as streamarrPrefetch, status as streamarrStatus, play as streamarrPlay } from '../../services/streamarrApi.js'
 import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
@@ -261,6 +262,10 @@ export default function Player(props) {
     preroll: false,
     liveWindow: null,
     fetching: false,
+    streamarrStats: '',
+    streamarrTryNext: false,
+    streamarrTryNote: '',
+    streamarrTryFocused: false,
   })
   const my = {
     zone: 'page',
@@ -270,6 +275,10 @@ export default function Player(props) {
     cueText: createCueText(),
     consecutive: 0,
     startGen: 0,
+    // The next episode a Streamarr prefetch already started, so it isn't started twice.
+    prefetchFor: null,
+    // The interval polling Streamarr for live stats while a stream buffers.
+    streamarrPoll: null,
     chapters: [],
     secGen: 0,
     secIndex: null,
@@ -335,7 +344,9 @@ export default function Player(props) {
     if (s.loading && !s.error) return [{ key: 'loader', label: $L('Loading Stream...'), dimmed: true }]
     const behindPreview = !!s.osdTp && isTrickplayOn(settings.all() || {}) && (s.seeking || s.seekGrace)
     if (s.reconnecting || (s.buffering && !behindPreview && !s.error)) {
-      return [{ key: 'loader', label: s.reconnecting || $L('Loading Stream...'), dimmed: false }]
+      // A buffering stream shows its live torrent stats under the animation instead of the plain label.
+      const streamStats = my.item && my.item._streamarr ? s.streamarrStats : ''
+      return [{ key: 'loader', label: s.reconnecting || streamStats || $L('Loading Stream...'), dimmed: false }]
     }
     return []
   })
@@ -361,6 +372,15 @@ export default function Player(props) {
   const trackShown = () => MODALS[s.panel] === 'track'
   const skipShown = () => !!s.skip && s.panel === 'none' && !s.dialog && (s.osd || !s.skipLapsed)
   const nextUpShown = () => s.nextUp && !s.osd && s.panel === 'none' && !s.dialog
+  // The Try next stream button, while a stream is still buffering and the player arrived
+  // with the ranked stream list to try the next one from.
+  const streamarrTryShown = () => !!(my.item && my.item._streamarr) && s.buffering && s.streamarrTryNext && !s.error
+  // The Try next stream button takes the remote while it is up, and gives it back when it goes.
+  createEffect(() => {
+    if (streamarrTryShown()) {
+      if (s.panel === 'none' && !s.dialog && !s.osd) focusRef('streamarrTry', 'streamarr')
+    } else if (my.zone === 'streamarr') focusDefault()
+  })
   // The controls show while up with no modal over them. A failed channel's card hides them too.
   const osdShown = () => s.osd && !s.loading && s.panel === 'none' && s.dialog !== 'lost' && s.dialog !== 'still' && !s.error
   const osdDim = () => {
@@ -531,6 +551,11 @@ export default function Player(props) {
     my.popups.reset()
     setPrompt(null)
     setNextUp(false)
+    // A Streamarr stream opens straight on its URL, with no Jellyfin item to load.
+    if (props.streamarr) {
+      await startStream(props.streamarr)
+      return
+    }
     const tizen = getPlatform() === 'tizen'
     const PM = playback.PlayMethod
     try {
@@ -840,6 +865,219 @@ export default function Player(props) {
       s.error = playbackErrorMessage(e)
     }
   }
+  // Megabytes buffered before a stream is allowed to start. The API does not expose its
+  // play threshold yet, so this mirrors the range server's start threshold; the API
+  // should expose buffer_threshold_bytes instead of the fork hardcoding it.
+  const STREAMARR_START_MB = 50
+  // A Streamarr stream as a player item: enough shape for the OSD head, findAdjacent and
+  // the Next Up card. The id is faked (streamarr:<job>), so nothing here ever asks
+  // Jellyfin for it; _streamarr carries the real state.
+  function streamarrItem(st) {
+    const season = st.season != null ? Number(st.season) : undefined
+    const episode = st.episode != null ? Number(st.episode) : undefined
+    return {
+      Id: 'streamarr:' + (st.jobId || st.infoHash || 'stream'),
+      Type: st.mediaType === 'movie' ? 'Movie' : 'Episode',
+      SeriesId: st.tvdbId ? 'streamarr-tvdb-' + st.tvdbId : undefined,
+      ParentIndexNumber: season,
+      IndexNumber: episode,
+      SeriesName: st.seriesName || '',
+      Name: st.title || '',
+      RunTimeTicks: st.durationSeconds ? st.durationSeconds * 10000000 : 0,
+      _streamarr: st,
+    }
+  }
+  // A Streamarr stream opens straight on its URL: no Jellyfin item, no PlaybackInfo, no
+  // progress session (reporting no-ops without one), no chapters/trickplay/segments.
+  // startStream(streamState) builds the synthetic item itself for the initial navigation;
+  // playAdjacent hands over the synthetic item findAdjacent already resolved.
+  async function startStream(streamState, syntheticItem) {
+    const mine = ++my.startGen
+    stopAudio()
+    my.audioAsk = null
+    my.pinVersion = false
+    s.error = ''
+    s.buffering = true
+    s.loading = true
+    my.stopped = false
+    my.startReported = false
+    my.reReport = false
+    my.cues = null
+    s.cue = ''
+    my.segments = null
+    my.tp = null
+    s.osdTp = null
+    s.chapterList = []
+    s.liveProgram = null
+    s.streamarrStats = ''
+    s.streamarrTryNote = ''
+    cancel(my.streamarrPoll)
+    my.streamarrPoll = null
+    const item = syntheticItem || streamarrItem(streamState)
+    if (mine !== my.startGen || gone) return
+    my.item = item
+    s.itemId = item.Id
+    s.dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : 0
+    s.isLive = false
+    s.preroll = false
+    s.canEpisodes = false
+    s.canQueue = false
+    s.isFavorite = false
+    s.castOk = false
+    s.zoomMode = zoomInternalFromSetting(settings.get('playerZoomMode'))
+    my.growing = 0
+    s.position = 0
+    my.pos = 0
+    s.seekTarget = -1
+    dropScrub()
+    s.seeking = false
+    my.popups.reset()
+    setPrompt(null)
+    setNextUp(false)
+    s.pauseInfo = null
+    s.audioCount = 0
+    s.subCount = 0
+    s.subOn = false
+    my.subIndex = -1
+    my.quickSubIndex = -1
+    my.audioIndex = null
+    s.audioAt = null
+    my.isHdr = false
+    s.hdr = false
+    s.osdHead = headFor(item)
+    const info = {
+      url: streamState.url,
+      mimeType: 'video/x-matroska',
+      playMethod: 'DirectPlay',
+      mediaSource: { Container: 'mkv' },
+      runTimeTicks: item.RunTimeTicks,
+    }
+    my.info = info
+    try {
+      await openInfo(info, 0)
+    } catch (e) {
+      if (mine !== my.startGen || gone) return
+      console.error('[player] stream start failed', e)
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: stream start failed', { itemId: item.Id, error: String((e && e.message) || e) })
+      s.buffering = false
+      s.loading = false
+      s.error = playbackErrorMessage(e)
+      return
+    }
+    if (mine !== my.startGen || gone) return
+    // The stream is set, so the loading screen gives way to the video and the buffering animation.
+    s.loading = false
+    if (my.offMedia) my.offMedia()
+    my.offMedia = engine.setMediaSession(
+      {
+        title: item.Name,
+        artist: item.SeriesName || (item.ProductionYear ? String(item.ProductionYear) : ''),
+        artwork: null,
+      },
+      {
+        play: () => engine.isPaused() && togglePlay(),
+        pause: () => !engine.isPaused() && togglePlay(),
+        seekforward: () => onOsdAction('forward'),
+        seekbackward: () => onOsdAction('rewind'),
+        stop: () => exit(),
+      }
+    )
+    // The next episode, resolved the same way start() does, so the Next Up card and
+    // auto-advance work unchanged.
+    my.next = null
+    s.hasNext = false
+    s.nextId = ''
+    findAdjacent(item, 1).then((next) => {
+      if (s.itemId !== item.Id) return
+      my.next = next
+      s.hasNext = !!next
+      s.nextId = next ? next.Id : ''
+    })
+    s.streamarrTryNext = Array.isArray(streamState.streams) && streamState.streams.length > 0
+    pollStreamarrStatus(item, mine)
+  }
+  // Live torrent stats under the buffering animation, polled while a stream is still
+  // buffering. Stops itself once playback starts or the item moves on.
+  function pollStreamarrStatus(item, mine) {
+    const jobId = item._streamarr && item._streamarr.jobId
+    if (!jobId) return
+    cancel(my.streamarrPoll)
+    const tick = async () => {
+      if (mine !== my.startGen || gone || s.itemId !== item.Id || !s.buffering) {
+        cancel(my.streamarrPoll)
+        my.streamarrPoll = null
+        if (s.itemId === item.Id) s.streamarrStats = ''
+        return
+      }
+      try {
+        const res = await streamarrStatus(jobId)
+        if (mine !== my.startGen || gone || s.itemId !== item.Id || !s.buffering) return
+        const live = (res && res.live) || {}
+        const need = STREAMARR_START_MB * 1024 * 1024
+        const downloaded = live.downloaded || 0
+        const speed = live.dlspeed || 0
+        const speedText = speed >= 1048576 ? `${(speed / 1048576).toFixed(1)} MB/s` : speed >= 1024 ? `${Math.round(speed / 1024)} KB/s` : `${Math.round(speed)} B/s`
+        const eta = speed > 0 && downloaded < need ? Math.ceil((need - downloaded) / speed) : null
+        const etaText = eta == null ? '—' : eta >= 60 ? `~${Math.floor(eta / 60)}m ${eta % 60}s` : `~${eta}s`
+        s.streamarrStats = $L('Seeds: {seeds} · Speed: {speed} · Buffered {buffered} MB of {need} MB needed · starts in {eta}')
+          .replace('{seeds}', live.num_seeds != null ? live.num_seeds : 0)
+          .replace('{speed}', speedText)
+          .replace('{buffered}', Math.floor(downloaded / (1024 * 1024)))
+          .replace('{need}', STREAMARR_START_MB)
+          .replace('{eta}', etaText)
+      } catch (e) {
+        // The last stats stay up; the next poll retries.
+      }
+    }
+    tick()
+    my.streamarrPoll = every(tick, 2000)
+  }
+  // The ranked list the player arrived with, one stream further down. A stream entered
+  // without a list (a resolved next episode) has no button to press.
+  async function tryNextStream() {
+    const st = my.item && my.item._streamarr
+    if (!st || !Array.isArray(st.streams) || !st.streams.length) return
+    const at = (st.streamIndex != null ? st.streamIndex : -1) + 1
+    if (at >= st.streams.length) {
+      s.streamarrTryNote = $L('No more streams')
+      return
+    }
+    const next = st.streams[at]
+    s.streamarrTryNote = ''
+    try {
+      const res = await streamarrPlay({
+        infoHash: next.infoHash,
+        imdb: st.imdbId,
+        tvdbId: st.tvdbId,
+        season: st.season,
+        episode: st.episode,
+        title: st.seriesName || st.title,
+      })
+      if (gone) return
+      const played = {
+        ...st,
+        url: res && (res.stream_url || res.url),
+        jobId: (res && (res.job_id || res.jobId)) || st.jobId,
+        infoHash: next.infoHash,
+        group: (res && res.group) || next.group || st.group,
+        quality: (res && res.quality) || next.resolution || next.quality || st.quality,
+        streamIndex: at,
+      }
+      if (!played.url) {
+        console.error('[player] try next stream gave no stream URL', res)
+        return
+      }
+      await stopSession(false)
+      my.cues = null
+      s.cue = ''
+      await startStream(played)
+      if (s.osd) showOsd()
+      else focusDefault()
+    } catch (e) {
+      console.error('[player] try next stream failed', e)
+      s.streamarrTryNote = $L('No more streams')
+    }
+  }
   // The tracks a new stream puts on in the player: the picked audio on direct play, and Tizen's embedded subtitle.
   function startTracks(info, choice) {
     const direct = info.playMethod === playback.PlayMethod.DirectPlay
@@ -1105,6 +1343,53 @@ export default function Player(props) {
       const id = my.list[my.listPos + step]
       return id ? apiOf(item).getItem(id).then((it) => (props.server ? { ...it, ...props.server } : it)).catch(() => null) : null
     }
+    // A stream's next episode resolves through Streamarr, which answers with the library
+    // file when Sonarr has it and a stream URL when it doesn't. Only the current item
+    // being a stream routes here; once on a stream the next episode always resolves
+    // through Streamarr, so the stream → file → stream chain still works.
+    if (item._streamarr && item.Type === 'Episode') {
+      const st = item._streamarr
+      const episode = (item.IndexNumber != null ? item.IndexNumber : st.episode || 0) + step
+      if (episode < 1) return null
+      try {
+        const res = await streamarrResolve({
+          imdb: st.imdbId,
+          tvdbId: st.tvdbId,
+          season: st.season,
+          episode,
+          title: st.seriesName || st.title,
+          preferGroup: st.group,
+          preferQuality: st.quality,
+        })
+        if (!res) return null
+        if (res.source === 'library' && res.jellyfin_item_id) {
+          return apiOf(item).getItem(res.jellyfin_item_id).then((it) => (props.server ? { ...it, ...props.server } : it)).catch(() => null)
+        }
+        if (res.source === 'stream' && res.stream_url) {
+          return streamarrItem({
+            url: res.stream_url,
+            jobId: res.job_id,
+            infoHash: res.info_hash,
+            title: st.seriesName || st.title,
+            seriesName: st.seriesName || st.title,
+            season: st.season,
+            episode,
+            tvdbId: st.tvdbId,
+            imdbId: st.imdbId,
+            tmdbId: st.tmdbId,
+            mediaType: 'tv',
+            group: res.group || st.group,
+            quality: res.quality || st.quality,
+            durationSeconds: null,
+            source: 'stream',
+          })
+        }
+        return null
+      } catch (e) {
+        console.warn('[player] Streamarr next episode failed', e)
+        return null
+      }
+    }
     return item.Type === 'Episode' ? playback.getNextEpisode(item, step) : null
   }
   // resolveInitialSubtitle's answer: a stream, null for off, or undefined to leave it be. A burn-in track is
@@ -1140,7 +1425,8 @@ export default function Player(props) {
   function checkPopups(t) {
     if (s.isLive || !my.info || my.stopped || my.airCard) return
     // When the next episode airs, looked up once per item for the card at the end of one with nothing after it.
-    if (my.airFor !== s.itemId) {
+    // A stream's fake series id has no Jellyfin series to look the air date up from.
+    if (my.airFor !== s.itemId && !(my.item && my.item._streamarr)) {
       const id = (my.airFor = s.itemId)
       my.airDate = null
       findNextAirDate(my.item, settings.all()).then((a) => {
@@ -1229,16 +1515,39 @@ export default function Player(props) {
     if (onNow && !s.nextUp) {
       const n = my.next
       if (!n) return
+      // A stream next episode is already downloading (resolve started its torrent), so
+      // this is belt-and-braces; the API dedupes by infohash.
+      if (n._streamarr && my.prefetchFor !== n.Id) {
+        my.prefetchFor = n.Id
+        const st = n._streamarr
+        const mine = my.startGen
+        const id = s.itemId
+        streamarrPrefetch({
+          imdb: st.imdbId,
+          tvdbId: st.tvdbId,
+          season: st.season,
+          episode: st.episode,
+          title: st.seriesName || st.title,
+          preferGroup: st.group,
+          preferQuality: st.quality,
+        }).then(() => {
+          if (mine !== my.startGen || gone || s.itemId !== id) return
+          // Prefetch only starts the torrent; nothing to show for it.
+        }).catch((e) => console.warn('[player] Streamarr prefetch failed', e))
+      }
       s.nextCard = {
         title: n.Name || '',
         pill: n.ParentIndexNumber != null && n.IndexNumber != null ? `S${n.ParentIndexNumber}:E${n.IndexNumber}` : '',
-        image: getImageUrl((my.item && my.item._serverUrl) || getServerUrl(), n.Id, 'Primary', { maxWidth: 400, quality: 80 }),
+        // A stream's fake id has no Jellyfin image.
+        image: n._streamarr ? '' : getImageUrl((my.item && my.item._serverUrl) || getServerUrl(), n.Id, 'Primary', { maxWidth: 400, quality: 80 }),
         minimal: settings.get('nextUpBehavior') === 'minimal',
         airs: '',
         markers: [],
         timeout: settings.get('nextUpTimeout') != null ? settings.get('nextUpTimeout') : 7,
       }
-      episodeMarker(n, settings.all()).then((m) => {
+      // A stream's fake series id has no Jellyfin markers to look up.
+      const markers = n._streamarr ? Promise.resolve(null) : episodeMarker(n, settings.all())
+      markers.then((m) => {
         const pills = markerPills(m)
         if (pills.length && s.nextUp && my.next === n) s.nextCard = { ...s.nextCard, markers: pills }
       })
@@ -1320,6 +1629,7 @@ export default function Player(props) {
     if (s.dialog) focusRef(s.dialog === 'still' ? 'still' : 'liveFailed', 'dialog')
     else if (MODALS[s.panel]) focusRef(MODALS[s.panel], 'modal')
     else if (s.osd) focusRef('controls', 'controls')
+    else if (streamarrTryShown()) focusRef('streamarrTry', 'streamarr')
     else if (s.nextUp) focusRef('nextup', 'nextup')
     else if (s.skip && !s.skipLapsed) focusRef('skip', 'skip')
     else {
@@ -2829,7 +3139,9 @@ export default function Player(props) {
     await engine.stop()
     try {
       // Moving on from Next Up leaves the item done, even when its credits start under the server's threshold.
-      if (finished && my.item) await playback.reportFinished(my.item, runTicks, ticks)
+      // A stream has no Jellyfin item to mark watched: reportFinished would ask the server
+      // to mark the fake streamarr: id watched, so a stream only ever reports a stop.
+      if (finished && my.item && !my.item._streamarr) await playback.reportFinished(my.item, runTicks, ticks)
       else await playback.reportStop(ticks)
     } catch (e) {
       // The server may already have ended the session.
@@ -2838,6 +3150,16 @@ export default function Player(props) {
   }
   async function playAdjacent(item, step, finished) {
     if (!item) return
+    // A stream next episode opens straight on its URL, with no server shuffle after it.
+    if (item._streamarr) {
+      await stopSession(finished)
+      my.cues = null
+      s.cue = ''
+      await startStream(item._streamarr, item)
+      if (s.osd) showOsd()
+      else focusDefault()
+      return
+    }
     await stopSession(finished)
     if (my.list.length > 1) my.listPos += step
     my.cues = null
@@ -3764,6 +4086,45 @@ export default function Player(props) {
         </Show>
       </view>
 
+      <view>
+        <Show when={streamarrTryShown()}>
+          <view
+            ref={(n) => (refs.streamarrTry = n)}
+            x={0}
+            y={900}
+            width={1920}
+            height={72}
+            onFocusChanged={(has) => {
+              s.streamarrTryFocused = has
+            }}
+            onEnter={() => {
+              tryNextStream()
+              return true
+            }}
+            onBack={() => {
+              focusDefault()
+              return true
+            }}
+          >
+            <Button x={760} y={0} w={400} label={$L('Try next stream')} focused={s.streamarrTryFocused} neutral />
+          </view>
+          <Show when={s.streamarrTryNote}>
+            <text
+              fontFamily={uiFont()}
+              fontSize={28}
+              lineHeight={36}
+              x={0}
+              y={984}
+              width={1920}
+              textAlign="center"
+              color="#ffffffff"
+              textShadow={TEXT_GLOW}
+            >
+              {s.streamarrTryNote}
+            </text>
+          </Show>
+        </Show>
+      </view>
       <view>
         <For each={loaderList.keys()}>
           {(k) => {

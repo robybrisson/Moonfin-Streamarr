@@ -1334,6 +1334,21 @@ export const SETTINGS_SCHEMA = [
 				]
 			},
 			{
+				id: 'streamarr',
+				clean: true,
+				icon: 'play_circle_outline',
+				label: () => $L('Streamarr'),
+				description: () => $L('Stream playback from Streamarr'),
+				keywords: () => [$L('Streamarr'), $L('Stream'), $L('Torrent')],
+				rows: [
+					// The URL field itself lives in CUSTOM.streamarrPanel (screens/account.js),
+					// an inputBlock with purpose 'url' saving to settings.streamarrBaseUrl,
+					// mirroring CUSTOM.moonbaseAddress.
+					{kind: KIND.CUSTOM, render: 'streamarrPanel'},
+					{kind: KIND.INFO, id: 'streamarrBaseUrl', label: () => $L('Streamarr URL'), value: (ctx) => ctx.settings.streamarrBaseUrl || '', icon: 'link'}
+				]
+			},
+			{
 				id: 'calendar',
 				clean: true,
 				icon: 'calendar_month',

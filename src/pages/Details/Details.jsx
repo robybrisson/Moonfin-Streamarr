@@ -964,6 +964,11 @@ export default function Details(props) {
   }
   const onActionLong = (id, target) => {
     m.actTarget = target && m.item && target.Id !== m.item.Id ? target : null
+    // A long press on Add to library opens the full request sheet instead of quick-submitting.
+    if (id === 'seerrRequest' || id === 'seerrRequest4k') {
+      modal('openSeerr', id, m.seerr, m.actTarget || m.item)
+      return
+    }
     m.advancedResume = id === 'resume'
     const h = holderOf(m.actTarget)
     modal('openTracks', 'advanced', { item: h.item, tracks: h.tracks })
@@ -1166,6 +1171,8 @@ export default function Details(props) {
         () => toast($L('Unable to create recording')),
       )
     } else if (id === 'seerrRequest' && m.seerr.collectionRequest) modal('openCollectionRequest', m.seerr.collectionRequest)
+    else if (id === 'seerrPlay') modal('openStreamarr', m.seerr, it)
+    else if (id === 'seerrRequest' || id === 'seerrRequest4k') modal('openSeerr', id === 'seerrRequest' ? 'seerrRequestQuick' : 'seerrRequest4kQuick', m.seerr, it)
     else if (id.indexOf('seerr') === 0) modal('openSeerr', id, m.seerr, it)
   }
   // The modals hand back what the viewer picked.

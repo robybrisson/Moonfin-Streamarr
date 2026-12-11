@@ -346,6 +346,30 @@ CUSTOM.moonbaseAddress = (page, row, ctx) => {
 const seerrForm = (page) =>
   page._seerrForm || (page._seerrForm = { authType: 'jellyfin', username: '', password: '', submitting: false, message: '', error: '' })
 
+// Streamarr's base URL. Saved to settings when the keyboard closes; the Streamarr
+// client reads it live on every call, so no restart is needed. Empty falls back to
+// the default in defaultSettings.js.
+CUSTOM.streamarrPanel = (page, row, ctx) => {
+  const st = page._streamarrPanel || (page._streamarrPanel = { address: settings.all().streamarrBaseUrl || '' })
+  return inputBlock('streamarr-address', {
+    sid: 'setting-streamarrAddress',
+    label: $L('Streamarr Address'),
+    value: st.address,
+    placeholder: 'http://192.168.1.100:8902',
+    purpose: 'url',
+    onLive: (value) => {
+      st.address = value
+      page.refresh()
+    },
+    onDone: (value) => {
+      const saved = String(value || '').trim().replace(/\/+$/, '')
+      settings.set('streamarrBaseUrl', saved)
+      st.address = saved
+      page.refresh()
+    },
+  })
+}
+
 // A row of outlined buttons that fill with the focused button color and grow a little on focus.
 const actionButtons = (k, buttons) => {
   let x = 24

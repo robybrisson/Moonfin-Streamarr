@@ -16,10 +16,10 @@ import { Glows, Icons, Imgs, Rects, Texts, oneLine } from './draw.jsx'
 // The Seerr popups on a details page: the request sheet with its Sonarr match step, 4K switch, seasons and advanced server picks, Cancel Request's
 // confirm, Get a different release, Manage Requests and Report Issue, with the option pickers over
 // them. It opens on mount from its props: `action` (seerrRequest, seerrRequest4k,
-// seerrRequestSeason, seerrCancel, seerrCancel4k, seerrSwapRelease, seerrManage or
-// seerrReportIssue), `seerr` (the page's Seerr overlay), `item` and `season` (a season card's
-// number). It calls onSeerrRefresh() after Seerr took a change, onSeerrSwapping() as a release
-// swap starts, and onSeerrClose() when it's done.
+// seerrRequestQuick, seerrRequest4kQuick, seerrRequestSeason, seerrCancel, seerrCancel4k,
+// seerrSwapRelease, seerrManage or seerrReportIssue), `seerr` (the page's Seerr overlay), `item`
+// and `season` (a season card's number). It calls onSeerrRefresh() after Seerr took a change,
+// onSeerrSwapping() as a release swap starts, and onSeerrClose() when it's done.
 const NONE = []
 const EMPTY = { rects: NONE, glows: NONE, icons: NONE, texts: NONE, spaced: NONE }
 const NO_CLIP = { x: 0, y: 0, w: 0, h: 0 }
@@ -35,7 +35,7 @@ export default function SeerrSheets(props) {
   const [kbOn, setKbOn] = createSignal(false)
   const overlay = props.seerr || {}
   const item = props.item || {}
-  const S = { dialog: null, picker: null, busy: false, details: overlay.details || null, layout: { focusables: [] }, top: null }
+  const S = { dialog: null, picker: null, busy: false, autoSubmit: false, details: overlay.details || null, layout: { focusables: [] }, top: null }
   let root
   let kb
   let alive = true
@@ -105,6 +105,7 @@ export default function SeerrSheets(props) {
       g.sheetFocus = 'cancel'
     }
     render()
+    if (S.autoSubmit && !g.matching) tryAutoSubmit()
   }
   // Sonarr's series for the title. With no Sonarr to ask the sheet goes on to the request, and a
   // lookup that found nothing or failed keeps the step up, since Seerr would drop the request.
@@ -134,6 +135,7 @@ export default function SeerrSheets(props) {
     g.focus = g.sheetFocus
     g.scroll = 0
     render()
+    if (S.autoSubmit) tryAutoSubmit()
   }
   const backToMatches = () => {
     const g = S.dialog
@@ -160,6 +162,13 @@ export default function SeerrSheets(props) {
       continuing: isTv() && isContinuingSeries(d.status) && status === MEDIA_STATUS.AVAILABLE, match: chosenMatch(),
     })
   }
+  // One-click Add to library: submit with the sheet's defaults once it's ready, or leave the
+  // sheet open (and stop auto-submitting) when a quota block says it can't go through.
+  const tryAutoSubmit = () => {
+    if (!S.dialog || S.dialog.kind !== 'request') return
+    if (requestState().canSubmit) submitRequest()
+    else S.autoSubmit = false
+  }
   const submitRequest = async () => {
     const g = S.dialog
     const sheet = requestState()
@@ -178,6 +187,7 @@ export default function SeerrSheets(props) {
       if (tv) await seerrApi.requestTv(mediaId, { ...options, seasons: seasons || 'all' })
       else await seerrApi.requestMovie(mediaId, options)
       if (refresh) refresh()
+      if (S.autoSubmit) toast($L('Added to library'))
     } catch (e) {
       console.error('Request failed:', e)
       toast((e && e.message) || $L('Request failed'))
@@ -593,6 +603,10 @@ export default function SeerrSheets(props) {
   if (siloReport) openSiloReport()
   else if (!S.details) later(done)
   else if (id === 'seerrRequest' || id === 'seerrRequest4k') openRequest(id === 'seerrRequest4k')
+  else if (id === 'seerrRequestQuick' || id === 'seerrRequest4kQuick') {
+    S.autoSubmit = true
+    openRequest(id === 'seerrRequest4kQuick')
+  }
   else if (id === 'seerrRequestSeason') openRequest(false, props.season > 0 ? props.season : null)
   else if (id === 'seerrSwapRelease') openSwap()
   else if (id === 'seerrCancel' || id === 'seerrCancel4k') openCancel(id === 'seerrCancel4k')

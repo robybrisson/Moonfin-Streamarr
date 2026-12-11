@@ -40,12 +40,13 @@ const catalogue = (p) => {
   const isPlaylist = t === 'Playlist'
   const tracks = p.playlistTracks
   return [
+    { id: 'seerrPlay', when: sr.showsStreamPlay, icon: 'play', label: $L('Play') },
     { id: 'seerrRequest', when: sr.showsRequest, parts: [
-      { id: 'seerrRequest', when: sr.offersRequest, icon: 'request', label: sr.requestLabel },
+      { id: 'seerrRequest', when: sr.offersRequest, icon: 'request', label: sr.requestLabel, long: true },
       { id: 'seerrCancel', when: sr.canCancelHd, icon: 'cancelRequest', label: $L('Cancel Request') },
     ] },
     { id: 'seerrRequest4k', when: sr.showsRequest4k, parts: [
-      { id: 'seerrRequest4k', when: sr.offersRequest4k, icon: 'request', label: sr.requestLabel4k },
+      { id: 'seerrRequest4k', when: sr.offersRequest4k, icon: 'request', label: sr.requestLabel4k, long: true },
       { id: 'seerrCancel4k', when: sr.canCancel4k, icon: 'cancelRequest', label: $L('Cancel 4K Request') },
     ] },
     { id: 'shuffle', icon: 'shuffle', label: $L('Shuffle'),

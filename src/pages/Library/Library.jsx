@@ -23,6 +23,8 @@ import { router } from '../../app/router.js'
 import { isInside } from '../../app/PageStack.jsx'
 import { activeElement } from '@solidtv/solid'
 import { api, createApiForServer, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
+import { trendingMovies, trendingTv } from '../../services/seerrApi.js'
+import { checkSeerr } from '../../state/seerr.js'
 import * as connectionPool from '../../services/connectionPool.js'
 import { detailsData, findLibrary } from '../../state/libraryRoutes.js'
 import {
@@ -45,6 +47,7 @@ import {
   PLAYLIST_CATEGORIES, PLAYLIST_SAMPLE_SIZE, groupPlaylists, playlistCategory, playlistCategoryFromItems,
   playlistNeedsItemCheck, playlistSummaryCategory,
 } from '../../utils/playlistGrouping.js'
+import { discoverCardsOf } from './favoriteTabs.js'
 import { alphabetApplies, librarySortKeys, orderByMyRating, savedSortOrder, sortField, sortLabel } from '../../utils/librarySorts.js'
 import * as settings from '../../state/settings.js'
 import { playQueue } from '../Music/music.js'
@@ -99,6 +102,7 @@ export default function Library(props) {
     cards: [],
     groupRows: [],
     rowsY: 0,
+    discoverOpen: false,
     loading: true,
     skeleton: [],
     emptyText: '',
@@ -125,6 +129,8 @@ export default function Library(props) {
     resolving: {},
     playlistTypes: PLAYLIST_CATEGORIES.slice(),
     open: null,
+    discoverResults: null,
+    discoverReturn: null,
     facetLimit: FACET_PAGE,
     facetQuery: '',
     landed: false,
@@ -146,7 +152,9 @@ export default function Library(props) {
     const last = st.groupRows[st.groupRows.length - 1]
     return last ? last.y + last.h : 0
   }
-  const gridShown = () => st.cards.length > 0 && !st.groupRows.length
+  // The grid shows while the rows hold owned groups or nothing at all; the Discover row on its
+  // own sits below it, and the grid steps aside only while that row has focus.
+  const gridShown = () => st.cards.length > 0 && !st.groupRows.some((r) => !r.isDiscoverRow) && !st.discoverOpen
   // BackdropLayer stays mounted unless Hide Backdrops in Libraries is on, and its scrim covers the
   // page whether or not a picture is under it.
   const backdropLayer = createMemo(() => {
@@ -208,12 +216,47 @@ export default function Library(props) {
     my.sortKeyStored = sortKey || null
     my.sortOrder = sortOrder || ''
     my.filters = { ...NO_FILTERS, ...(filters || {}) }
+    // Seerr's trending titles for the Discover row below the owned titles, movies or series by
+    // the library's kind. A Seerr that can't be reached leaves the row out silently.
+    if ((my.ct === 'movies' || my.ct === 'tvshows') && !my.filterMode) loadDiscover(my.ct)
     await fontsReady()
     loadFacets()
     if (my.genre) loadGenreLibraries()
     reload(true)
   }
   const filtersKey = () => `library_filters_${my.key}${my.musicView ? '_' + my.musicView : ''}`
+  // Seerr's trending titles for the Discover row. The row is built in redraw() from what this
+  // read, so a slow read never holds up the owned grid.
+  const loadDiscover = (kind) => {
+    checkSeerr()
+      .then((seerr) => {
+        if (!(seerr && seerr.enabled && seerr.authenticated)) return null
+        return kind === 'movies' ? trendingMovies(1) : trendingTv(1)
+      })
+      .then((body) => {
+        const results = (body && body.results) || []
+        if (!results.length) return
+        my.discoverResults = results
+        redraw()
+      })
+      .catch(() => {})
+  }
+  // The Discover row below the owned titles: its own labeled section, never mixed into the grid.
+  // Only the plain Movies / TV Shows grids get one — no folder view, genre or studio filter,
+  // music view or merged library — and it stays out until Seerr has answered.
+  const discoverRow = () => {
+    const f = my.f
+    if (!f || !(f.isMovie || f.isSeries) || f.isFolderView || my.filterMode || f.music || my.merged) return null
+    const cards = discoverCardsOf(my.discoverResults, my.items)
+    if (!cards.length) return null
+    return {
+      key: 'discover',
+      title: f.isMovie ? $L('Discover more movies') : $L('Discover more series'),
+      type: 'poster',
+      items: cards.map((it, i) => toCard(it, 'poster', i)),
+      isDiscoverRow: true,
+    }
+  }
   const filterParams = (filters) => buildFilterParams({ ...filters, genreFilters: my.genre ? [] : my.musicGenre ? [my.musicGenre] : filters.genreFilters })
 
   // What the library is and how it's shown, worked out again whenever a choice changes.
@@ -739,7 +782,7 @@ export default function Library(props) {
         // A media row per group, the first 40px under the toolbar.
         const type = f.playlistGrouped ? 'square' : 'poster'
         let y = 40
-        st.groupRows = groups.map((g) => {
+        const rows = groups.map((g) => {
           const cards = g.items.map((it, i) => reuse(g.name, it, i, () => (
             f.originalTitleMode !== 'off'
               ? { ...toCard({ ...it, Name: formatInlineTitle(it.Name || '', it.OriginalTitle, f.originalTitleMode) }, type, i), raw: it }
@@ -750,9 +793,19 @@ export default function Library(props) {
           y += h
           return row
         })
+        // The Discover row sits below the owned groups, watched or not.
+        const d = discoverRow()
+        if (d) {
+          d.y = y
+          d.h = Row.heightFor('media', d.items, d.type)
+          rows.push(d)
+        }
+        st.groupRows = rows
         st.cards = []
       } else {
-        st.groupRows = []
+        // The Discover row sits below the owned grid, out of sight until the grid's last line.
+        const d = discoverRow()
+        st.groupRows = d ? [{ ...d, y: st.viewH + 40, h: Row.heightFor('media', d.items, d.type) }] : []
         st.cards = items.map((it, i) => reuse(null, it, i, (moved) => (moved ? { ...moved, key: it.Id + '-' + i, idx: i } : cardFor(it, i))))
       }
       st.emptyText = !st.loading && !items.length && !(groups && groups.length) ? $L('No items found') : ''
@@ -971,7 +1024,8 @@ export default function Library(props) {
       my.zone = 'chrome'
       if (chromeRef) chromeRef.select('home')
     } else {
-      my.zone = st.groupRows.length ? 'rows' : st.cards.length ? 'grid' : 'chrome'
+      // The Discover row on its own doesn't take focus on landing; the owned grid does.
+      my.zone = st.groupRows.some((r) => !r.isDiscoverRow) ? 'rows' : st.cards.length ? 'grid' : 'chrome'
       if (my.zone === 'grid') later(() => grid && grid.reset(), 0)
     }
     focusZone()
@@ -999,13 +1053,28 @@ export default function Library(props) {
     if (chromeRef) chromeRef.setFocus()
   }
   const toGrid = () => {
-    if (st.groupRows.length) {
+    if (st.groupRows.some((r) => !r.isDiscoverRow)) {
       my.zone = 'rows'
       my.rowFocus = 0
       st.rowsY = 0
     } else if (st.cards.length) my.zone = 'grid'
     else return false
     focusZone()
+    return true
+  }
+  // Back to the owned grid from the Discover row, on the card it was left on. The grid remounts
+  // once the row lets go of the screen, so the return waits a tick for it.
+  const exitDiscover = () => {
+    if (!st.cards.length) return false
+    st.discoverOpen = false
+    st.rowsY = 0
+    my.zone = 'grid'
+    my.refocus = my.discoverReturn || null
+    my.discoverReturn = null
+    later(() => {
+      refocus()
+      if (grid) focusZone()
+    }, 0)
     return true
   }
   const toChrome = (target) => {
@@ -1077,6 +1146,12 @@ export default function Library(props) {
   }
   const openItem = (it) => {
     if (!it) return
+    // A Discover card opens the title's Seerr page, or the library title itself when owned.
+    if (it._seerr) {
+      const raw = it._seerrRaw || {}
+      if (it._seerrLibraryId) return router.to(`/details/${it._seerrLibraryId}`)
+      return router.to(`/seerr/item/${raw.mediaType || it._seerrMediaType}/${raw.mediaId}`)
+    }
     if (isFolder(it)) {
       my.stack = my.stack.concat([{ id: it.Id, name: it.Name, collectionType: it.CollectionType }])
       reload(true)
@@ -1382,8 +1457,12 @@ export default function Library(props) {
     if (st.keyboard || st.panel) return true
     if (my.zone === 'grid') toChrome(aboveGrid())
     else if (my.zone === 'rows') {
-      if (my.rowFocus === 0) toChrome(my.f.style === 'docked' ? '@dock' : my.f.style === 'modern' ? '@bar' : '@toolbar')
-      else {
+      if (my.rowFocus === 0) {
+        // Up out of the Discover row goes back to the owned grid it sits below.
+        const row = st.groupRows[0]
+        if (row && row.isDiscoverRow && st.cards.length) return exitDiscover() || true
+        toChrome(my.f.style === 'docked' ? '@dock' : my.f.style === 'modern' ? '@bar' : '@toolbar')
+      } else {
         my.rowFocus--
         st.rowsY = rowScroll(my.rowFocus)
         focusZone()
@@ -1397,6 +1476,18 @@ export default function Library(props) {
       my.rowFocus++
       st.rowsY = rowScroll(my.rowFocus)
       focusZone()
+    } else if (my.zone === 'grid') {
+      // Down off the last line of a fully loaded grid drops into the Discover row below it. While
+      // the library still has pages to load, Down stays on the grid and pulls the next page in.
+      const at = st.groupRows.findIndex((r) => r.isDiscoverRow)
+      if (at >= 0 && my.total > 0 && my.fetched >= my.total) {
+        my.discoverReturn = focusedTitle()
+        my.zone = 'rows'
+        my.rowFocus = at
+        st.rowsY = rowScroll(at)
+        st.discoverOpen = true
+        focusZone()
+      }
     }
     return true
   }
@@ -1415,6 +1506,11 @@ export default function Library(props) {
       my.stack = my.stack.slice(0, -1)
       reload(true)
       return true
+    }
+    // Back out of the Discover row returns to the owned grid, not off the page.
+    if (my.zone === 'rows') {
+      const row = st.groupRows[my.rowFocus]
+      if (row && row.isDiscoverRow && st.cards.length) return exitDiscover() || true
     }
     if (st.groupRows.length && my.rowFocus > 0) {
       my.rowFocus = 0

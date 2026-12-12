@@ -266,7 +266,7 @@ const VALUE_CONVERSIONS = {
 const KIDS_MODE_PICKS = ['kidsModeShowIds', 'kidsModeMovieIds', 'kidsModeGameIds', 'kidsModeGrownUps']
 
 export const SYNCABLE_KEYS = [
-  'showShuffleButton', 'shuffleContentType', 'showGenresButton',
+  'shuffleContentType', 'showGenresButton',
   'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
   'mergeContinueWatchingNextUp',
   'continueWatchingDefaultAction',
@@ -337,7 +337,7 @@ export const SYNCABLE_KEYS = [
   'radarrCalendarShowCinema', 'radarrCalendarShowDigital', 'radarrCalendarShowPhysical',
   'radarrCalendarShowDate', 'sonarrCalendarShowDate', 'sonarrCalendarShowEpisodeInfo',
   'radarrCalendarHideDownloaded', 'sonarrCalendarHideDownloaded',
-  'showSeerrButton', 'seerrShowMissingCollectionItems', 'showSeerrAvailabilityBadges', 'seerrBadgeStyle',
+  'seerrShowMissingCollectionItems', 'showSeerrAvailabilityBadges', 'seerrBadgeStyle',
   'showCalendarButton', 'calendarStyle', 'calendarWeekStart', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies',
   'calendarLibraryIds', 'calendarIncludeUnmonitored', 'calendarShowSpecials', 'calendarShowBadges', 'calendarColorBy',
   'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction', 'calendarRequestButton', 'calendarRowSeeAll',
@@ -625,6 +625,35 @@ const migrateForkStillWatching = async () => {
   }
 }
 
+// The fork defaults the idle screensaver to 10 minutes (stock: 90 seconds, which interrupts
+// browsing), but a profile carried over from stock stores the short timeout. Once per device,
+// set it to 600s after the login pull. The Settings option still changes it.
+const FORK_SCREENSAVER_MIGRATION_KEY = 'streamarrForkScreensaverMigrated'
+const migrateForkScreensaverTimeout = async () => {
+  try {
+    if (await getFromStorage(FORK_SCREENSAVER_MIGRATION_KEY)) return
+    if (settings.get('screensaverTimeout') !== 600) settings.set('screensaverTimeout', 600)
+    await saveToStorage(FORK_SCREENSAVER_MIGRATION_KEY, true)
+  } catch (e) {
+    console.warn('[settingsSync] screensaver migration failed:', e.message)
+  }
+}
+
+// Seerr is a source, not a screen: its rows and search stay, but the nav
+// entry goes. Same for Surprise Me. Both device-local (not synced), forced
+// off once per device after the login pull; Settings toggles still work.
+const FORK_NAV_MIGRATION_KEY = 'streamarrForkNavMigrated'
+const migrateForkNav = async () => {
+  try {
+    if (await getFromStorage(FORK_NAV_MIGRATION_KEY)) return
+    if (settings.get('showSeerrButton') !== false) settings.set('showSeerrButton', false)
+    if (settings.get('showShuffleButton') !== false) settings.set('showShuffleButton', false)
+    await saveToStorage(FORK_NAV_MIGRATION_KEY, true)
+  } catch (e) {
+    console.warn('[settingsSync] nav migration failed:', e.message)
+  }
+}
+
 const FORK_ZOOM_MIGRATION_KEY = 'streamarrForkZoomMigrated'
 const migrateForkFocusZoom = async () => {
   try {
@@ -693,6 +722,8 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
     // push goes out, so the off value lands on the server profile too.
     await migrateForkFocusZoom()
     await migrateForkStillWatching()
+    await migrateForkScreensaverTimeout()
+    await migrateForkNav()
     // Anything queued while the pull ran goes out now with the merged settings.
     if (pendingPush && !pushTimer) pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
     applyLogging()

@@ -64,7 +64,7 @@ let discoverCache = { at: 0, base: '', candidates: null }
 export const discover = async (limit = 200) => {
   const base = baseUrl()
   const now = Date.now()
-  if (discoverCache.base === base && discoverCache.candidates && now - discoverCache.at < DISCOVER_TTL_MS) {
+  if (discoverCache.base === base && discoverCache.candidates && discoverCache.candidates.length >= limit && now - discoverCache.at < DISCOVER_TTL_MS) {
     return discoverCache.candidates
   }
   if (!(await health())) return []

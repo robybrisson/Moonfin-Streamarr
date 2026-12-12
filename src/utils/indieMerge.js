@@ -8,6 +8,8 @@
 // ones. Followed candidates are excluded — they are library titles already
 // and surface through Continue Watching / Next Up / Recently Added.
 
+import { foldForSearch } from './accentFolding.js'
+
 const NON_LATIN = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f]/
 
 export const indieLanguageRank = (candidate) => {
@@ -83,3 +85,27 @@ export const youtubeNetworkItem = () => ({
   _indieNetwork: true,
   _externalLogoUrl: null,
 })
+
+// Search over the ranked catalogue: every query token must match the
+// title, creator or a genre (accent-folded). Exact/prefix title matches
+// rank first, then Indiearr rating. Followed series are excluded — they
+// are library titles and Jellyfin search already returns them.
+
+export const searchIndieCandidates = (candidates, query, limit = 24) => {
+  const q = foldForSearch(String(query || '').trim())
+  if (q.length < 2) return []
+  const tokens = q.split(/\s+/)
+  return (candidates || [])
+    .filter((c) => c && c.id != null && c.title && !c.followed)
+    .map((c, i) => {
+      const title = foldForSearch(c.title)
+      const hay = `${title} ${foldForSearch(c.creator || '')} ${foldForSearch((c.genres || []).join(' '))}`
+      if (!tokens.every((tok) => hay.indexOf(tok) >= 0)) return null
+      const rank = title === q ? 0 : title.indexOf(q) === 0 ? 1 : title.indexOf(q) >= 0 ? 2 : 3
+      return { c, i, rank, score: Number(c.rating) || 0 }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.rank - b.rank || b.score - a.score || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.c)
+}

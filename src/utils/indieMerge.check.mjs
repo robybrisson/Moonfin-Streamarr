@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { indieCardItem, indieLanguageRank, mergeIndieIntoRow, sortIndieCandidates, youtubeNetworkItem } from './indieMerge.js'
+import { indieCardItem, indieLanguageRank, mergeIndieIntoRow, searchIndieCandidates, sortIndieCandidates, youtubeNetworkItem } from './indieMerge.js'
 
 const cand = (id, extra = {}) => ({ id, title: `Show ${id}`, rating: 50, genres: ['Sci-Fi'], ...extra })
 const seerr = (n) => Array.from({ length: n }, (_, i) => ({ Id: `seerr-${i}`, Name: `Seerr ${i}` }))
@@ -47,5 +47,16 @@ assert.equal(card._externalPosterUrl, 'http://img/p.jpg')
 assert.equal(card.CommunityRating, 7.7)
 assert.equal(youtubeNetworkItem().Name, 'YouTube')
 assert.equal(youtubeNetworkItem()._indieNetwork, true)
+
+// Search: token match on title/creator, followed excluded, exact title first.
+const found = searchIndieCandidates([
+  cand('bone', { title: 'The Chronicles of Bone', creator: 'Kavan the Kid', rating: 77 }),
+  cand('echo', { title: 'Echo Hunter', creator: 'Kavan the Kid', rating: 60 }),
+  cand('followed', { title: 'Bone Followed', followed: true, rating: 99 }),
+  cand('exact', { title: 'Bone', rating: 10 }),
+], 'bone')
+assert.deepEqual(found.map((c) => c.id), ['exact', 'bone'])
+assert.deepEqual(searchIndieCandidates([cand('echo', { title: 'Echo Hunter', creator: 'Kavan the Kid' })], 'kavan').map((c) => c.id), ['echo'])
+assert.deepEqual(searchIndieCandidates([cand(1)], 'x'), [])
 
 console.log('indieMerge ok')

@@ -10,6 +10,23 @@ Seerr's Discover view, not a list of libraries.
 Branch: `streamarr-fork`. Upstream: Moonfin-Client/Smart-TV.
 Checks: `npm run check` (230 checks, all passing at the time of writing).
 
+## Screenshots
+
+Home is Seerr Discover — Trending, New Movies, and the rest below
+Continue Watching:
+
+![Discover home rows](docs/screenshots/discover-home.jpg)
+
+A title that isn't in the library yet gets a **Play** button first in
+the action row (one-click **Add to library** is the `+` below it):
+
+![Title page with Play button](docs/screenshots/title-play.jpg)
+
+Play opens the stream options on the page — quality, size, seeders,
+auto-picked "Best" — and playing also adds the title to the library:
+
+![Stream options sheet](docs/screenshots/stream-options.jpg)
+
 ## What the fork adds
 
 ### Streamarr Play (needs a Streamarr server)

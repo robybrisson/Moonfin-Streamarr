@@ -3,34 +3,66 @@
 // ranked catalogue behind the tile, plus the Play / Add to library page
 // merged cards open. Play is download-first via the Indiearr API, then
 // the library item plays like any other.
+//
+// The title page deliberately mirrors the Stage detail style Seerr titles
+// use — blurred backdrop + scrim, poster left with the stacked Play pill
+// and action circles under it, title/facts/ratings/overview beside — so an
+// indie title reads as just another title, not a different app. Candidates
+// carry poster art only, so the poster stands in as the backdrop (blurred
+// by Stage's own machinery, like Seerr's external art).
 import $L from '../../services/i18n.js'
 import { For, Show, createSelector, onMount } from 'solid-js'
 import Spinner from '../../ui/components/Spinner.jsx'
 import { fontFor, uiFont } from '../../ui/text.js'
-import { theme } from '../../ui/theme.js'
+import { navOnLeft, sideNavRoom, theme } from '../../ui/theme.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore, toast } from '../../state/store.js'
+import * as settings from '../../state/settings.js'
 import { router } from '../../app/router.js'
+import { focusNav } from '../../app/focus.js'
 import * as indiearrApi from '../../services/indiearrApi.js'
 import { api } from '../../services/jellyfinApi.js'
 import { sortIndieCandidates } from '../../utils/indieMerge.js'
+import StyledActions from '../Details/stage/Actions.jsx'
+import { PAD_END, PAD_TOP, createBackdrop, stageLeft } from '../Details/stage/page.jsx'
+import { POSTER_W } from '../Details/stage/blocks.js'
+import { detailTokens } from '../Details/modern/tokens.js'
+import { wrapLines } from '../../ui/components/details/measure.js'
 
 const COLS = 6
 const CELL_W = 296
 const CELL_H = 500
 const VIEW_H = 900
 const COVER = { resizeMode: { type: 'cover' } }
+// Stage geometry: poster 388x582 at PAD_TOP, actions under it, text beside.
+const POSTER_H = 582
+const BESIDE_GAP = 67
+const META_SHADOW = { color: '#00000080', x: 0, y: 1, blur: 4 }
+
+const formatViews = (n) => {
+  const v = Number(n)
+  if (!v || v < 1000) return ''
+  if (v >= 1e6) return `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M ${$L('views')}`
+  return `${Math.round(v / 1e3)}K ${$L('views')}`
+}
 
 export default function Indie(props) {
   const store = getStore()
   const isTitle = () => !!props.id
   const st = reactive({
     loading: true, message: '', candidates: [], cur: 0, scrollY: 0, focused: false,
-    candidate: props.candidate || null, action: 0, busy: '', followed: false,
+    candidate: props.candidate || null, busy: '', followed: false,
   })
   let root
+  let actionsRef
+  const { backdrop, scrim, paintBackdrop } = createBackdrop()
   const active = () => !props.page || props.page.active()
   const isCur = createSelector(() => (st.focused && !isTitle() ? st.cur : -1))
+
+  const paintTitleBackdrop = () => {
+    const c = st.candidate
+    paintBackdrop({ settings: settings.all(), backdropUrl: (c && c.poster) || '' })
+  }
 
   const load = async () => {
     const candidates = sortIndieCandidates(await indiearrApi.discover(200).catch(() => []))
@@ -42,6 +74,10 @@ export default function Indie(props) {
     st.loading = false
     if (!candidates.length && !st.candidate) st.message = $L('Indiearr unavailable')
     else if (isTitle() && !st.candidate) st.message = $L('Title not found')
+    if (isTitle()) {
+      paintTitleBackdrop()
+      if (actionsRef && active()) actionsRef.setFocus()
+    }
   }
 
   const move = (to) => {
@@ -101,16 +137,13 @@ export default function Indie(props) {
     fn()
     return true
   }
-  const enter = () => {
-    if (isTitle()) return st.action === 0 ? play() : addToLibrary()
-    openCandidate(st.candidates[st.cur])
-  }
   const back = () => {
     if (!router.back()) router.to('/home')
   }
 
   onMount(() => {
     store.navSection = 'home'
+    if (isTitle()) paintTitleBackdrop()
     load()
     if (root && active()) root.setFocus()
   })
@@ -120,39 +153,113 @@ export default function Indie(props) {
       .filter(Boolean)
       .join('  •  ')
 
+  // Stage facts line: 20px bold pieces split by bullets.
+  const factPieces = (c) =>
+    [
+      c.year ? String(c.year) : '',
+      ...(c.genres || []),
+      c.season_count ? `${c.season_count} ${$L(c.season_count === 1 ? 'Season' : 'Seasons')}` : '',
+      c.episode_count ? `${c.episode_count} ${$L('episodes')}` : '',
+      c.runtime_minutes ? `${c.runtime_minutes} ${$L('min')}` : '',
+      c.creator || '',
+    ].filter(Boolean)
+
   const titlePage = () => {
     const c = st.candidate
     if (!c) return null
-    const actions = [
-      { label: st.busy || $L('Play'), press: play },
-      { label: st.followed ? $L('In Library') : $L('Add to Library'), press: addToLibrary },
+    const L = stageLeft(sideNavRoom())
+    const bx = L + POSTER_W + BESIDE_GAP
+    const bw = 1920 - PAD_END - bx
+    const buttons = [
+      { id: 'play', icon: 'play', label: st.busy || $L('Play'), primary: true },
+      {
+        id: 'add',
+        icon: st.followed ? 'm_check' : 'request',
+        label: st.followed ? $L('In Library') : $L('Add to Library'),
+        active: st.followed,
+      },
     ]
+    const score = Number(c.rating)
+    const views = formatViews(c.popularity)
+    // Beside column stacks like Stage: title, facts, ratings, overview.
+    const titleLines = Math.max(1, wrapLines(c.title || '', 63, 'bold', bw, 2).length)
+    let y = PAD_TOP + titleLines * 69.3 + 17
+    const factsY = y
+    const factsLines = Math.max(1, wrapLines(factPieces(c).join('  •  '), 20, 'bold', bw, 2).length)
+    y += factsLines * 32 + 17
+    const ratingsY = y
+    const hasRatings = score > 0 || views
+    if (hasRatings) y += 48 + 20
+    const overviewY = y
+    const plotLines = c.plot ? wrapLines(c.plot, 23.4, 'regular', Math.min(bw, 1436), 6).length : 0
+    const chipY = overviewY + plotLines * 35.1 + 28
     return (
       <view>
+        <view x={L} y={PAD_TOP} width={POSTER_W} height={POSTER_H} borderRadius={13} color="#ffffff0f" />
         <Show when={c.poster}>
-          <view x={110} y={110} width={420} height={630} borderRadius={16} src={c.poster} textureOptions={COVER} />
+          <view x={L} y={PAD_TOP} width={POSTER_W} height={POSTER_H} borderRadius={13} src={c.poster} textureOptions={COVER} />
         </Show>
-        <text x={600} y={120} fontFamily={fontFor(c.title, 'bold')} fontSize={54} lineHeight={62} maxWidth={1180} maxLines={2} color={theme().onSurface}>
+        <StyledActions
+          ref={(n) => (actionsRef = n)}
+          variant="stacked"
+          x={L}
+          y={PAD_TOP + POSTER_H + 28}
+          buttons={buttons}
+          tokens={detailTokens()}
+          onAction={(id) => (id === 'play' ? play() : addToLibrary())}
+          onActionFocus={() => {}}
+          onActionsEdge={(dir) => {
+            if (dir === 'left' && navOnLeft()) focusNav()
+          }}
+        />
+        <text
+          x={bx} y={PAD_TOP} fontFamily={fontFor(c.title, 'bold')} fontSize={63} lineHeight={69.3}
+          maxWidth={bw} maxLines={2} color={theme().onSurface} textShadow={META_SHADOW}
+        >
           {c.title}
         </text>
-        <text x={600} y={260} fontFamily={uiFont('medium')} fontSize={26} maxWidth={1180} maxLines={1} color={theme().os(0.75)}>
-          {metaLine(c)}
+        <text
+          x={bx} y={factsY} fontFamily={uiFont('bold')} fontSize={20} lineHeight={32}
+          maxWidth={bw} maxLines={2} color={theme().onSurface} textShadow={META_SHADOW}
+        >
+          {factPieces(c).join('  •  ')}
         </text>
-        <text x={600} y={310} fontFamily={uiFont()} fontSize={26} lineHeight={36} maxWidth={1150} maxLines={7} color={theme().os(0.9)}>
+        <Show when={hasRatings}>
+          <view x={bx} y={ratingsY}>
+            <Show when={score > 0}>
+              <view width={150} height={48} borderRadius={8} color={theme().os(0.12)} border={{ width: 1, color: theme().os(0.3) }}>
+                <text x={75} y={24} mountX={0.5} mountY={0.5} fontFamily={uiFont('bold')} fontSize={22} color={theme().onSurface}>
+                  {`★ ${Math.round(score)}`}
+                </text>
+              </view>
+              <text x={162} y={24} mountY={0.5} fontFamily={uiFont('medium')} fontSize={20} color={theme().os(0.75)}>
+                Indiearr
+              </text>
+            </Show>
+            <Show when={views}>
+              <text x={score > 0 ? 290 : 0} y={24} mountY={0.5} fontFamily={uiFont('medium')} fontSize={20} color={theme().os(0.75)}>
+                {views}
+              </text>
+            </Show>
+          </view>
+        </Show>
+        <text
+          x={bx} y={overviewY} fontFamily={fontFor(c.plot || '')} fontSize={23.4} lineHeight={35.1}
+          maxWidth={Math.min(bw, 1436)} maxLines={6} color={theme().os(0.92)} textShadow={META_SHADOW}
+        >
           {c.plot || ''}
         </text>
-        <For each={actions}>
-          {(a, i) => (
-            <view x={600 + i() * 360} y={640} width={330} height={72} borderRadius={14} color={st.action === i() ? theme().accent : theme().os(0.12)}>
-              <text x={165} y={36} mountX={0.5} mountY={0.5} fontFamily={uiFont('bold')} fontSize={28} color={st.action === i() ? theme().onAccent : theme().onSurface}>
-                {a.label}
-              </text>
-            </view>
-          )}
-        </For>
-        <text x={600} y={750} fontFamily={uiFont()} fontSize={24} color={theme().os(0.6)}>
-          {`${$L('Network')}: YouTube`}
-        </text>
+        {/* Network chip, styled like the Networks row tile it came from. */}
+        <view x={bx} y={chipY} width={196} height={56} borderRadius={10} color={theme().os(0.1)} border={{ width: 1, color: theme().os(0.3) }}>
+          <view x={18} y={14} width={40} height={28} borderRadius={7} color="#ff0000">
+            <text x={20} y={14} mountX={0.5} mountY={0.5} fontFamily={uiFont('bold')} fontSize={18} color="#ffffff">
+              ▶
+            </text>
+          </view>
+          <text x={70} y={28} mountY={0.5} fontFamily={uiFont('bold')} fontSize={24} color={theme().onSurface}>
+            YouTube
+          </text>
+        </view>
       </view>
     )
   }
@@ -166,11 +273,16 @@ export default function Indie(props) {
       onFocusChanged={(has) => (st.focused = has)}
       onUp={handle(() => !isTitle() && st.cur >= COLS && move(st.cur - COLS))}
       onDown={handle(() => !isTitle() && move(Math.min(st.cur + COLS, st.candidates.length - 1)))}
-      onLeft={handle(() => (isTitle() ? (st.action = 0) : st.cur % COLS > 0 && move(st.cur - 1)))}
-      onRight={handle(() => (isTitle() ? (st.action = 1) : st.cur % COLS < COLS - 1 && move(st.cur + 1)))}
-      onEnter={handle(enter)}
+      onLeft={handle(() => !isTitle() && st.cur % COLS > 0 && move(st.cur - 1))}
+      onRight={handle(() => !isTitle() && st.cur % COLS < COLS - 1 && move(st.cur + 1))}
+      onEnter={handle(() => !isTitle() && openCandidate(st.candidates[st.cur]))}
       onBack={handle(back)}
     >
+      <Show when={isTitle()}>
+        <view width={1920} height={1080} color={theme().page} />
+        <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={COVER} />
+        <view width={1920} height={1080} color={scrim()} />
+      </Show>
       <text x={70} y={36} fontFamily={uiFont('bold')} fontSize={36} color={theme().onSurface}>
         {isTitle() ? '' : 'YouTube'}
       </text>
@@ -200,7 +312,8 @@ export default function Indie(props) {
         </view>
       </Show>
       <Show when={isTitle() && !st.loading}>{titlePage()}</Show>
-      <Spinner x={928} y={508} size={64} alpha={st.loading ? 1 : 0} />
+      <Show when={isTitle() && st.loading && st.candidate}>{titlePage()}</Show>
+      <Spinner x={928} y={508} size={64} alpha={st.loading && !st.candidate ? 1 : 0} />
       <text x={960} y={540} mountX={0.5} mountY={0.5} fontFamily={uiFont()} fontSize={28} color={theme().os(0.8)}>
         {st.message}
       </text>

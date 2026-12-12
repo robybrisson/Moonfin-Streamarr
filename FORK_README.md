@@ -123,11 +123,11 @@ library work without a Streamarr server.
 ## Build
 
 Fork [Moonfin-Client/Smart-TV](https://github.com/Moonfin-Client/Smart-TV)
-on GitHub first (the fork keeps the `Smart-TV` repo name), then:
+on GitHub first (this fork is published as `Moonfin-Streamarr`), then:
 
 ```sh
-git clone https://github.com/<you>/Smart-TV.git
-cd Smart-TV
+git clone https://github.com/<you>/Moonfin-Streamarr.git
+cd Moonfin-Streamarr
 git checkout streamarr-fork
 npm install
 npm run check        # 230 checks — keep them green

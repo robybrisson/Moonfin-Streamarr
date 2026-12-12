@@ -20,9 +20,11 @@ export const indieLanguageRank = (candidate) => {
   return NON_LATIN.test(String((candidate && candidate.title) || '')) ? 2 : 1
 }
 
-export const sortIndieCandidates = (candidates) =>
+// includeFollowed is for the YouTube catalogue page only, where followed
+// titles stay visible with an In Library badge; merge/search exclude them.
+export const sortIndieCandidates = (candidates, includeFollowed = false) =>
   (candidates || [])
-    .filter((c) => c && c.id != null && c.title && !c.followed)
+    .filter((c) => c && c.id != null && c.title && (includeFollowed || !c.followed))
     .map((c, i) => ({ c, i, rank: indieLanguageRank(c), score: Number(c.rating) || 0 }))
     .sort((a, b) => a.rank - b.rank || b.score - a.score || a.i - b.i)
     .map((x) => x.c)

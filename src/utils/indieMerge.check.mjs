@@ -18,6 +18,11 @@ const sorted = sortIndieCandidates([
   cand('followed', { language: 'en', rating: 100, followed: true }),
 ])
 assert.deepEqual(sorted.map((c) => c.id), ['en-high', 'en-low', 'ko'], 'followed excluded, language demotes')
+const withFollowed = sortIndieCandidates([
+  cand('en-high', { language: 'en', rating: 80 }),
+  cand('followed', { language: 'en', rating: 100, followed: true }),
+], true)
+assert.deepEqual(withFollowed.map((c) => c.id), ['followed', 'en-high'], 'catalogue keeps followed for In Library badge')
 
 // Merge: cap at one third, first slot stays Seerr, Seerr order preserved.
 const merged = mergeIndieIntoRow(seerr(20), Array.from({ length: 30 }, (_, i) => cand(i, { language: 'en', rating: 90 - i })), { limit: 20 })

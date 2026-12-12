@@ -66,7 +66,7 @@ export default function Indie(props) {
   }
 
   const load = async () => {
-    const candidates = sortIndieCandidates(await indiearrApi.discover(200).catch(() => []))
+    const candidates = sortIndieCandidates(await indiearrApi.discover(200).catch(() => []), true)
     st.candidates = candidates
     if (isTitle() && !st.candidate) {
       st.candidate = candidates.find((c) => String(c.id) === String(props.id)) || null
@@ -357,6 +357,11 @@ export default function Indie(props) {
       <text x={70} y={36} fontFamily={uiFont('bold')} fontSize={36} color={theme().onSurface}>
         {isTitle() ? '' : 'YouTube'}
       </text>
+      <Show when={!isTitle() && !st.loading && st.candidates.length}>
+        <text x={260} y={44} fontFamily={uiFont()} fontSize={22} color={theme().os(0.65)}>
+          {`${st.candidates.length} ${$L('series, ranked by Indiearr')}  ·  ${st.candidates.filter((c) => c.followed).length} ${$L('in your library')}`}
+        </text>
+      </Show>
       <Show when={!isTitle() && !st.loading}>
         <view y={100} width={1920} height={VIEW_H} clipping>
           <view width={1920} height={Math.ceil(st.candidates.length / COLS) * CELL_H} y={-st.scrollY} transition={{ y: { duration: 250, easing: 'ease-out' } }}>
@@ -365,15 +370,23 @@ export default function Indie(props) {
                 <view x={70 + (i() % COLS) * CELL_W} y={10 + Math.floor(i() / COLS) * CELL_H} width={260} height={CELL_H}>
                   <view width={260} height={390} borderRadius={13} color={theme().os(0.08)} />
                   <Show when={c.poster}>
-                    <view width={260} height={390} borderRadius={13} src={c.poster} textureOptions={COVER} />
+                    <view width={260} height={390} borderRadius={13} src={c.poster} textureOptions={COVER} alpha={isCur(i()) ? 1 : 0.8} />
+                  </Show>
+                  {/* Followed = requested into the library; unbadged = available to add */}
+                  <Show when={c.followed}>
+                    <view x={8} y={8} width={156} height={38} borderRadius={8} color="#14532df2">
+                      <text x={78} y={19} mountX={0.5} mountY={0.5} fontFamily={uiFont('bold')} fontSize={20} color="#ffffff">
+                        {`✓ ${$L('In Library')}`}
+                      </text>
+                    </view>
                   </Show>
                   <Show when={isCur(i())}>
-                    <view width={260} height={390} borderRadius={13} border={{ width: 5, color: theme().accent }} />
+                    <view x={-8} y={-8} width={276} height={406} borderRadius={16} border={{ width: 7, color: theme().accent }} />
                   </Show>
-                  <text y={402} fontFamily={fontFor(c.title, 'medium')} fontSize={24} lineHeight={30} maxWidth={260} maxLines={2} color={theme().onSurface}>
+                  <text y={402} fontFamily={fontFor(c.title, isCur(i()) ? 'bold' : 'medium')} fontSize={24} lineHeight={30} maxWidth={260} maxLines={2} color={isCur(i()) ? theme().onSurface : theme().os(0.7)}>
                     {c.title}
                   </text>
-                  <text y={466} fontFamily={uiFont()} fontSize={20} maxWidth={260} maxLines={1} color={theme().os(0.65)}>
+                  <text y={466} fontFamily={uiFont()} fontSize={20} maxWidth={260} maxLines={1} color={isCur(i()) ? theme().os(0.9) : theme().os(0.55)}>
                     {metaLine(c)}
                   </text>
                 </view>

@@ -1035,21 +1035,41 @@ export default function Details(props) {
     const it = m.item
     if (!it || it.Type !== 'Series') return
     // A non-library season's episode titles/stills come from Seerr, once per season.
+    // Debounced: scrubbing across seasons must not fetch/render each one passed, and a
+    // fetch that lands after the viewer moved on is dropped instead of repainting.
+    m.shownSeason = number
     const tmdbId = m.seerr && m.seerr.mediaId
     const inLibrary = (m.lists.seasons || []).some((x) => x.IndexNumber === number)
-    if (tmdbId && !inLibrary && number > 0) {
-      m.virtualInfo = m.virtualInfo || {}
-      if (!m.virtualInfo[number] && !m.virtualFetching?.[number]) {
-        m.virtualFetching = m.virtualFetching || {}
-        m.virtualFetching[number] = true
-        seerrApi.getTvSeason(tmdbId, number)
-          .then((res) => {
-            const eps = (res && res.episodes) || []
-            if (eps.length) { m.virtualInfo[number] = eps; paintSoon() }
-          })
-          .catch(() => {})
-          .finally(() => { delete m.virtualFetching[number] })
+    m.virtualInfo = m.virtualInfo || {}
+    if (tmdbId && !inLibrary && number > 0 && !m.virtualInfo[number] && !m.virtualFetching?.[number]) {
+      if (m.virtualPending !== number) {
+        if (m.virtualTimer) clearTimeout(m.virtualTimer)
+        m.virtualPending = number
+        const token = (m.virtualToken = (m.virtualToken || 0) + 1)
+        m.virtualTimer = setTimeout(() => {
+          m.virtualTimer = null
+          m.virtualPending = null
+          if (token !== m.virtualToken || m.shownSeason !== number) return
+          m.virtualFetching = m.virtualFetching || {}
+          if (m.virtualInfo[number] || m.virtualFetching[number]) return
+          m.virtualFetching[number] = true
+          seerrApi.getTvSeason(tmdbId, number)
+            .then((res) => {
+              const eps = (res && res.episodes) || []
+              if (eps.length) {
+                m.virtualInfo[number] = eps
+                if (m.shownSeason === number) paintSoon()
+              }
+            })
+            .catch(() => {})
+            .finally(() => { delete m.virtualFetching[number] })
+        }, 500)
       }
+    } else if (m.virtualPending != null && m.virtualPending !== number) {
+      if (m.virtualTimer) clearTimeout(m.virtualTimer)
+      m.virtualTimer = null
+      m.virtualPending = null
+      m.virtualToken = (m.virtualToken || 0) + 1
     }
     const id = seasonWithExtras(m.lists.seasons, number)
     if (id === m.pickedSeason) return

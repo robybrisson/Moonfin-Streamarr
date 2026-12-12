@@ -65,7 +65,7 @@ export default function Episodes(props) {
   const [barScroll, setBarScroll] = createSignal(0)
   const [tabCur, setTabCur] = createSignal(0)
 
-  const m = { item: null, d: null, picked: null, part: 'rail', lastPart: '', lastTab: 0, startKey: null, startId: null, openedIn: null, list: [], gap: SMALL.gap, railTop: 0, barH: 0 }
+  const m = { item: null, d: null, picked: null, part: 'rail', lastPart: '', lastTab: 0, startKey: null, startId: null, openedIn: null, list: [], gap: SMALL.gap, railTop: 0, barH: 0, pickTimer: null, pendingPick: null }
   let bar
   let focusSelf = () => {}
   let self
@@ -76,6 +76,8 @@ export default function Episodes(props) {
   const barFocused = () => focusedPart() === 'tabs'
   // The picked pill, which swells to the bar's height while the bar has focus.
   const picked = () => pills().find((p) => p.on) || NO_PICK
+  // While scrubbing, focus (tabCur) runs ahead of the picked season until the debounce lands.
+  const focusPill = () => pills()[tabCur()] || picked()
   const isFocus = createSelector(() => (focusedPart() === 'rail' ? cur() : -1))
   // Only the cards within a screen of the rail's view are built.
   const shown = createMemo(() => {
@@ -90,6 +92,9 @@ export default function Episodes(props) {
     batch(() => {
       const it = d.item
       if (!m.item || m.item.Id !== it.Id) {
+        if (m.pickTimer) clearTimeout(m.pickTimer)
+        m.pickTimer = null
+        m.pendingPick = null
         m.picked = null
         m.lastPart = ''
         m.lastTab = 0
@@ -240,6 +245,7 @@ export default function Episodes(props) {
     if (next !== scroll()) setScroll(next)
   }
   const enterRail = () => {
+    flushPick()
     if (m.openedIn == null) m.openedIn = Number(active())
     m.part = 'rail'
     m.lastPart = 'rail'
@@ -287,9 +293,42 @@ export default function Episodes(props) {
     reveal()
   }
   const pick = (id) => {
+    cancelPick()
     m.picked = Number(id)
     const h = m.d ? draw(m.d) : 0
     if (props.onEpisodesResize) props.onEpisodesResize(h)
+  }
+  // Scrubbing the season strip only moves focus; the season (and its episode rail, artwork
+  // and any virtual-episode fetch) loads once focus settles, so holding Left/Right across
+  // many seasons doesn't redraw/fetch every season passed. Down/OK flush at once.
+  const cancelPick = () => {
+    if (m.pickTimer) clearTimeout(m.pickTimer)
+    m.pickTimer = null
+    m.pendingPick = null
+  }
+  const schedulePick = (id) => {
+    if (m.pickTimer) clearTimeout(m.pickTimer)
+    m.pendingPick = id
+    m.pickTimer = setTimeout(() => {
+      const pending = m.pendingPick
+      m.pickTimer = null
+      m.pendingPick = null
+      if (pending != null && Number(pending) !== Number(active())) pick(pending)
+    }, 500)
+  }
+  const flushPick = () => {
+    if (m.pendingPick == null) return
+    const pending = m.pendingPick
+    cancelPick()
+    if (Number(pending) !== Number(active())) pick(pending)
+  }
+  const revealPill = () => {
+    const p = pills()[tabCur()]
+    if (!p) return
+    let s = barScroll()
+    if (p.x - LARGE_PAD < s) s = p.x - LARGE_PAD
+    else if (p.x + p.w + LARGE_PAD > s + barW()) s = p.x + p.w + LARGE_PAD - barW()
+    setBarScroll(Math.max(0, Math.min(s, barInner() - barW())))
   }
 
   // A held OK opens the card's menu, so a card acts on release.
@@ -297,7 +336,7 @@ export default function Episodes(props) {
   // The season pill under focus: the large strip picks as it moves, the small bar only on OK,
   // so its focused tab can differ from the open season.
   const focusedSeason = () => {
-    if (props.large) return Number(active())
+    if (props.large) return Number((tabs()[tabCur()] || {}).id ?? active())
     const tab = bar && bar.current && bar.current()
     return Number(tab ? tab.id : active())
   }
@@ -306,6 +345,7 @@ export default function Episodes(props) {
   // unreachable there; the menu's first entry selects the season, so short OK loses nothing.
   const openSeasonMenu = () => {
     if (!props.onSeasonLong) return false
+    cancelPick()
     const n = focusedSeason()
     props.onSeasonLong(n, () => { pick(String(n)); enterRail() })
     return true
@@ -335,6 +375,7 @@ export default function Episodes(props) {
         if (has) return
         setFocusedPart('')
         hold.cancel()
+        cancelPick()
       }}
       onUp={() => {
         // Up from the rail enters the small bar on its first tab.
@@ -351,7 +392,8 @@ export default function Episodes(props) {
         if (m.part === 'rail') move(-1)
         else if (props.large && tabCur() > 0) {
           setTabCur(tabCur() - 1)
-          pick(tabs()[tabCur()].id)
+          revealPill()
+          schedulePick(tabs()[tabCur()].id)
         } else if (props.leftEdge) edge('left')
         else if (navOnLeft()) focusNav()
         return true
@@ -360,7 +402,8 @@ export default function Episodes(props) {
         if (m.part === 'rail') move(1)
         else if (props.large && tabCur() < tabs().length - 1) {
           setTabCur(tabCur() + 1)
-          pick(tabs()[tabCur()].id)
+          revealPill()
+          schedulePick(tabs()[tabCur()].id)
         }
         return true
       }}
@@ -417,7 +460,7 @@ export default function Episodes(props) {
               color={t().accent}
               alpha={barFocused() ? 0 : 1}
             />
-            <view x={picked().x} width={picked().w} height={73} borderRadius={square() ? 0 : 36.5} color={t().accent} alpha={barFocused() ? 1 : 0} />
+            <view x={focusPill().x} width={focusPill().w} height={73} borderRadius={square() ? 0 : 36.5} color={t().accent} alpha={barFocused() ? 1 : 0} />
             <view
               width={barInner()}
               height={73}
@@ -425,7 +468,11 @@ export default function Episodes(props) {
               onPointerChildOver={(i) => {
                 pointerFocus(self)
                 if (focusedPart() !== 'tabs') enterTabs(i)
-                if (tabCur() !== i) setTabCur(i)
+                if (tabCur() !== i) {
+                  setTabCur(i)
+                  revealPill()
+                  schedulePick(tabs()[i].id)
+                }
               }}
             >
               <Index each={pills()}>

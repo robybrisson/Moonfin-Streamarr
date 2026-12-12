@@ -1,3 +1,19 @@
+## Moonfin-Streamarr (fork)
+
+This fork adds Streamarr integration to Moonfin on LG webOS: a **Play**
+button on title pages that starts streaming immediately while the title is
+added to your library for later, one-click **Add to library**, and a Seerr
+Discover home screen (Trending / New / Popular rows) inside Jellyfin.
+
+- Fork details, screenshots and build steps: see `FORK_README.md`
+- Backend: https://github.com/robybrisson/streamarr
+- The Discover home rows work with just Seerr + the Moonfin plugin;
+  the Play features need a Streamarr server.
+
+Everything below is the upstream Moonfin README.
+
+---
+
 <h1 align="center">Moonfin for Smart-TVs</h1>
 <h3 align="center">Premium Jellyfin, Emby, Plex and Silo client for webOS and Tizen TVs, Fire TV and Xbox</h3>
 

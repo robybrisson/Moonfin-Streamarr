@@ -79,9 +79,16 @@ export const follow = (candidateId) =>
 
 // Download-first: the server grabs the episode before answering, so this can
 // take a while on a first play. Long timeout; caller shows progress text.
-export const play = (candidateId) =>
-  request('/api/play', { method: 'POST', body: { candidate_id: candidateId }, timeoutMs: 10 * 60 * 1000 })
+export const play = (candidateId, season, episode) =>
+  request('/api/play', {
+    method: 'POST',
+    body: { candidate_id: candidateId, ...(season != null ? { season, episode } : {}) },
+    timeoutMs: 10 * 60 * 1000,
+  })
+
+export const episodes = (candidateId) =>
+  request(`/api/series/${encodeURIComponent(candidateId)}/episodes`, { timeoutMs: 60000 })
 
 export const series = () => request('/api/series')
 
-export default { baseUrl, health, discover, follow, play, series }
+export default { baseUrl, health, discover, follow, play, series, episodes }

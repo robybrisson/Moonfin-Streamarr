@@ -52,6 +52,7 @@ export default function Indie(props) {
   const st = reactive({
     loading: true, message: '', candidates: [], cur: 0, scrollY: 0, focused: false,
     candidate: props.candidate || null, busy: '', followed: false,
+    episodes: [], epWarning: '', epCur: 0, zone: 'actions',
   })
   let root
   let actionsRef
@@ -77,6 +78,21 @@ export default function Indie(props) {
     if (isTitle()) {
       paintTitleBackdrop()
       if (actionsRef && active()) actionsRef.setFocus()
+      loadEpisodes()
+    }
+  }
+
+  const loadEpisodes = async () => {
+    const c = st.candidate
+    if (!c) return
+    const got = await indiearrApi.episodes(c.id).catch(() => null)
+    if (!got || !Array.isArray(got.seasons)) return
+    st.episodes = got.seasons.flatMap((season) => season.episodes || [])
+    const expected = got.episode_count_expected
+    if (got.resolution && got.resolution.warning) {
+      st.epWarning = expected
+        ? `${$L('Only')} ${st.episodes.length} ${$L('of')} ${expected} ${$L('episodes found — source channel unavailable')}`
+        : $L('Some episodes could not be found — source channel unavailable')
     }
   }
 
@@ -102,11 +118,11 @@ export default function Indie(props) {
     } else toast($L('Indiearr unavailable'))
   }
 
-  const play = async () => {
+  const play = async (ep) => {
     const c = st.candidate
     if (!c || st.busy) return
     st.busy = $L('Downloading episode…')
-    const got = await indiearrApi.play(c.id).catch(() => null)
+    const got = await indiearrApi.play(c.id, ep && ep.season, ep && ep.episode).catch(() => null)
     if (!got) {
       st.busy = ''
       return toast($L('Indiearr unavailable'))
@@ -117,7 +133,9 @@ export default function Indie(props) {
     for (let attempt = 0; attempt < 6; attempt++) {
       const found = await api.search(c.title, 20, 'Series,Episode').catch(() => null)
       const items = (found && found.Items) || []
-      const episode = items.find((it) => it.Type === 'Episode')
+      const episode = ep
+        ? items.find((it) => it.Type === 'Episode' && it.ParentIndexNumber === ep.season && it.IndexNumber === ep.episode)
+        : items.find((it) => it.Type === 'Episode')
       const series = items.find((it) => it.Type === 'Series' && it.Name === c.title)
       if (episode) {
         st.busy = ''
@@ -210,6 +228,10 @@ export default function Indie(props) {
           onActionFocus={() => {}}
           onActionsEdge={(dir) => {
             if (dir === 'left' && navOnLeft()) focusNav()
+            if (dir === 'down' && st.episodes.length) {
+              st.zone = 'episodes'
+              if (root) root.setFocus()
+            }
           }}
         />
         <text
@@ -260,6 +282,39 @@ export default function Indie(props) {
             YouTube
           </text>
         </view>
+        <Show when={st.episodes.length}>
+          <text x={bx} y={chipY + 84} fontFamily={uiFont('bold')} fontSize={26} color={theme().onSurface}>
+            {$L('Episodes')}
+          </text>
+          <Show when={st.epWarning}>
+            <text x={bx + 150} y={chipY + 88} fontFamily={uiFont()} fontSize={20} color={theme().os(0.7)}>
+              {st.epWarning}
+            </text>
+          </Show>
+          <view x={bx} y={chipY + 108} width={bw} height={210} clipping>
+            <view x={-Math.max(0, Math.min(st.epCur * 296 - 592, st.episodes.length * 296 - bw))} transition={{ x: { duration: 250, easing: 'ease-out' } }}>
+              <For each={st.episodes}>
+                {(ep, i) => (
+                  <view x={i() * 296} width={276}>
+                    <view width={276} height={155} borderRadius={10} color={theme().os(0.08)} />
+                    <Show when={ep.thumbnail}>
+                      <view width={276} height={155} borderRadius={10} src={ep.thumbnail} textureOptions={COVER} />
+                    </Show>
+                    <Show when={st.zone === 'episodes' && st.epCur === i()}>
+                      <view width={276} height={155} borderRadius={10} border={{ width: 5, color: theme().accent }} />
+                    </Show>
+                    <text y={163} fontFamily={fontFor(ep.title || '', 'medium')} fontSize={21} lineHeight={26} maxWidth={276} maxLines={1} color={theme().onSurface}>
+                      {`S${String(ep.season).padStart(2, '0')}E${String(ep.episode).padStart(2, '0')} ${ep.title || ''}`}
+                    </text>
+                    <text y={191} fontFamily={uiFont()} fontSize={18} color={theme().os(0.65)}>
+                      {[ep.duration_seconds ? `${Math.max(1, Math.round(ep.duration_seconds / 60))} ${$L('min')}` : '', ep.downloaded ? $L('In Library') : ''].filter(Boolean).join('  •  ')}
+                    </text>
+                  </view>
+                )}
+              </For>
+            </view>
+          </view>
+        </Show>
       </view>
     )
   }
@@ -271,11 +326,27 @@ export default function Indie(props) {
       height={1080}
       color={theme().background}
       onFocusChanged={(has) => (st.focused = has)}
-      onUp={handle(() => !isTitle() && st.cur >= COLS && move(st.cur - COLS))}
+      onUp={handle(() => {
+        if (isTitle() && st.zone === 'episodes') {
+          st.zone = 'actions'
+          if (actionsRef) actionsRef.setFocus()
+          return
+        }
+        if (!isTitle() && st.cur >= COLS) move(st.cur - COLS)
+      })}
       onDown={handle(() => !isTitle() && move(Math.min(st.cur + COLS, st.candidates.length - 1)))}
-      onLeft={handle(() => !isTitle() && st.cur % COLS > 0 && move(st.cur - 1))}
-      onRight={handle(() => !isTitle() && st.cur % COLS < COLS - 1 && move(st.cur + 1))}
-      onEnter={handle(() => !isTitle() && openCandidate(st.candidates[st.cur]))}
+      onLeft={handle(() => {
+        if (isTitle() && st.zone === 'episodes') st.epCur = Math.max(0, st.epCur - 1)
+        else if (!isTitle() && st.cur % COLS > 0) move(st.cur - 1)
+      })}
+      onRight={handle(() => {
+        if (isTitle() && st.zone === 'episodes') st.epCur = Math.min(st.episodes.length - 1, st.epCur + 1)
+        else if (!isTitle() && st.cur % COLS < COLS - 1) move(st.cur + 1)
+      })}
+      onEnter={handle(() => {
+        if (isTitle() && st.zone === 'episodes') play(st.episodes[st.epCur])
+        else if (!isTitle()) openCandidate(st.candidates[st.cur])
+      })}
       onBack={handle(back)}
     >
       <Show when={isTitle()}>

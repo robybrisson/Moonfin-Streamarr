@@ -920,7 +920,9 @@ function FullHome(props) {
     else if (it.isLibraryTile) {
       store.navSection = it.Id
       router.to(routeForLibrary(it), { library: it })
-    } else if (isExternalItem(it)) openSeerr(it)
+    } else if (it._indieNetwork) router.to('/indie/catalogue')
+    else if (it._indiearr) router.to(`/indie/item/${encodeURIComponent(it._indieCandidate.id)}`, { candidate: it._indieCandidate })
+    else if (isExternalItem(it)) openSeerr(it)
     else if (rowKey === 'studios') {
       if (it.Name) router.to('/library/all', { studioName: it.Name })
     } else if (it.Type === 'Genre') router.to(`/genrebrowse/${it.Id}`, { genreName: it.Name })
@@ -932,6 +934,7 @@ function FullHome(props) {
     }
   }
   const onBarInfo = (it) => {
+    if (it && it._indiearr) return router.to(`/indie/item/${encodeURIComponent(it._indieCandidate.id)}`, { candidate: it._indieCandidate })
     if (isExternalItem(it)) return openSeerr(it)
     const [path, data] = routeForItem(it)
     router.to(path, data)

@@ -8,7 +8,7 @@ while Streamarr also requests it for your library. The Home page is
 Seerr's Discover view, not a list of libraries.
 
 Branch: `streamarr-fork`. Upstream: Moonfin-Client/Smart-TV.
-Checks: `npm run check` (230 checks, all passing at the time of writing).
+Checks: `npm run check` (231 checks, all passing at the time of writing).
 
 ## Screenshots
 
@@ -89,6 +89,29 @@ is the feature to take:
 - The only Streamarr reference in the Home code is filtering the
   Streamarr library out of Home rows — everything else is pure
   Seerr + plugin.
+
+### Indiearr merge (needs an Indiearr server)
+
+[Indiearr](https://github.com/robybrisson/indiearr) tracks indie /
+YouTube-native series that have no TMDB/TVDB entry, so Seerr can't
+see them. The fork merges Indiearr's ranked candidates into the
+existing Discover rows by metadata — no separate Indiearr section:
+
+- Indie candidates interleave into Trending / New Series / Popular
+  Series after every two Seerr titles, capped at a third of each
+  row; the first slot is always Seerr and Seerr order is preserved.
+  Non-English/French candidates are demoted; series already followed
+  are excluded (they're library titles).
+- The one visible seam: a **YouTube tile** at the end of the
+  Networks row — YouTube is these series' network — opening the
+  ranked Indiearr catalogue.
+- Indie title pages (Stage style) carry **Play** (download-first via
+  Indiearr, then play the library episode) and **Add to Library**
+  (follow the series and grab its episodes).
+- Address auto-derives from the Jellyfin host on port 8904;
+  override under **Settings → Account → Indiearr Address**
+  (e.g. `http://192.168.1.100:8904`). If Indiearr is offline, Home
+  is untouched.
 
 ### Installing over stock Moonfin (inherited state)
 

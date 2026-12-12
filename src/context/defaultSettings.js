@@ -429,6 +429,8 @@ export const defaultSettings = {
 	// The Streamarr API on the LAN, reached directly (no Moonbase proxy). The TV app fetches it
 	// from here; the default is a placeholder — set your own address in Settings.
 	streamarrBaseUrl: 'http://192.168.1.100:8902',
+	// Indiearr API. Empty auto-derives from the Jellyfin host on port 8904.
+	indiearrBaseUrl: '',
 	showCalendarButton: true,
 	calendarStyle: 'agenda',
 	calendarWeekStart: 'locale',

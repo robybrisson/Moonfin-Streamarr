@@ -370,6 +370,28 @@ CUSTOM.streamarrPanel = (page, row, ctx) => {
   })
 }
 
+// Indiearr's base URL. Empty auto-derives from the Jellyfin host (:8904).
+CUSTOM.indiearrPanel = (page, row, ctx) => {
+  const st = page._indiearrPanel || (page._indiearrPanel = { address: settings.all().indiearrBaseUrl || '' })
+  return inputBlock('indiearr-address', {
+    sid: 'setting-indiearrAddress',
+    label: $L('Indiearr Address'),
+    value: st.address,
+    placeholder: 'http://192.168.1.100:8904',
+    purpose: 'url',
+    onLive: (value) => {
+      st.address = value
+      page.refresh()
+    },
+    onDone: (value) => {
+      const saved = String(value || '').trim().replace(/\/+$/, '')
+      settings.set('indiearrBaseUrl', saved)
+      st.address = saved
+      page.refresh()
+    },
+  })
+}
+
 // A row of outlined buttons that fill with the focused button color and grow a little on focus.
 const actionButtons = (k, buttons) => {
   let x = 24

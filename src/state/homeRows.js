@@ -37,6 +37,8 @@ import { setTmdbThumbsAvailable } from '../utils/tmdbThumb.js'
 import { resolveDeviceCountry } from '../utils/deviceCountry.js'
 import { withoutBlockedOrUnrated } from '../utils/parentalFilter.js'
 import { checkSeerr } from './seerr.js'
+import * as indiearrApi from '../services/indiearrApi.js'
+import { mergeIndieIntoRow, youtubeNetworkItem } from '../utils/indieMerge.js'
 import * as settings from './settings.js'
 import { getStore } from './store.js'
 import { readLibrariesFromAllServers } from '../services/connectionPool.js'
@@ -71,6 +73,7 @@ const ROW_SETTINGS = [
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows', 'displayAudioRows',
   'hideWatchedInRecentRows', 'mergeRecentRowsByType', 'recentlyReleasedSeriesType', 'nextUpMaxDays',
   'hiddenContinueWatchingItems', 'hiddenNextUpSeries',
+  'indiearrBaseUrl',
   'favoritesRowSortBy', 'favoritesRowSortOrder', 'collectionsRowSortBy', 'collectionsRowSortOrder', 'collectionsRowShowEpisodes',
   'genresRowSortBy', 'genresRowSortOrder', 'genresRowItemFilter', 'playlistsRowSortBy', 'playlistsRowSortOrder',
   'playlistsRowShowEpisodes', 'audioRowsSortBy', 'audioRowsSortOrder', 'imdbRowsSortBy', 'imdbRowsSortOrder',
@@ -591,15 +594,30 @@ const seerrSignedIn = async (ctx) => {
   return seerr && seerr.enabled && seerr.authenticated ? seerr : null
 }
 
+// Indiearr candidates merge into the series Discover rows by metadata (no
+// separate section); the Networks row gains the YouTube tile. Indiearr
+// absent or unhealthy leaves every row exactly as Seerr made it.
+const INDIE_MERGE_ROWS = { trending: null, newTv: null, popularTv: null }
+const withIndieMerged = async (cfg, items) => {
+  if (cfg.id === 'networks') {
+    return (await indiearrApi.health().catch(() => false)) ? items.concat(youtubeNetworkItem()) : items
+  }
+  if (!(cfg.id in INDIE_MERGE_ROWS)) return items
+  const candidates = await indiearrApi.discover().catch(() => [])
+  if (!candidates.length) return items
+  return mergeIndieIntoRow(items, candidates, { limit: ROW_LIMIT, genres: INDIE_MERGE_ROWS[cfg.id] })
+}
+
 const loadSeerr = async (ctx, section) => {
   const seerr = await seerrSignedIn(ctx)
   const cfg = seerr && getSeerrHomeRowConfigs().find((c) => c.id === SEERR_SECTION_TO_CONFIG[section.id])
   if (!cfg) return []
   const items = await fetchSeerrHomeRow(cfg.id, { userId: seerr.user && seerr.user.seerrUserId })
   const sorted = cfg.type === 'shortcut' ? items : sortExternalItems(items, ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder)
+  const merged = await withIndieMerged(cfg, sorted).catch(() => sorted)
   const tiles = cfg.type === 'genre' || cfg.type === 'studio' || cfg.type === 'network' || cfg.type === 'shortcut'
   const type = cfg.cardType === 'portrait' ? 'poster' : cfg.cardType === 'logo' ? 'logo' : 'landscape'
-  return [row(section.id, cfg.title, sorted, type, { isSeerrRow: true, isTileRow: tiles })]
+  return [row(section.id, cfg.title, merged, type, { isSeerrRow: true, isTileRow: tiles })]
 }
 
 // MDBList's Watching Now chart. Owned titles become library items so they open and play without Seerr.

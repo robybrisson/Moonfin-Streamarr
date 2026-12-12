@@ -1349,6 +1349,18 @@ export const SETTINGS_SCHEMA = [
 				]
 			},
 			{
+				id: 'indiearr',
+				clean: true,
+				icon: 'play_circle_outline',
+				label: () => $L('Indiearr'),
+				description: () => $L('Indie series merged into Discover'),
+				keywords: () => [$L('Indiearr'), $L('Indie'), $L('YouTube')],
+				rows: [
+					{kind: KIND.CUSTOM, render: 'indiearrPanel'},
+					{kind: KIND.INFO, id: 'indiearrBaseUrl', label: () => $L('Indiearr URL'), value: (ctx) => ctx.settings.indiearrBaseUrl || $L('Auto (Jellyfin host, port 8904)'), icon: 'link'}
+				]
+			},
+			{
 				id: 'calendar',
 				clean: true,
 				icon: 'calendar_month',

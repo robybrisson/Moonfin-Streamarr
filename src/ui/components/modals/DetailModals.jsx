@@ -171,6 +171,7 @@ export default function DetailModals(props) {
         playImmediately: Boolean(ctx.playImmediately),
         bulkSeasons: ctx.bulkSeasons || null,
         bulkSeasonNumber: ctx.bulkSeasonNumber,
+        selectSeason: Boolean(ctx.onSelectSeason),
       })
     const actions = actionsOf()
     if (!actions.length) return false
@@ -208,7 +209,8 @@ export default function DetailModals(props) {
     const s = settings.all()
     const hide = (stored, key) => JSON.stringify({ ...parseHiddenMap(stored), [key]: new Date().toISOString() })
     try {
-      if (id === 'play') p.playCard(item)
+      if (id === 'selectSeason') { if (ctx.onSelectSeason) ctx.onSelectSeason() }
+      else if (id === 'play') p.playCard(item)
       else if (id === 'viewDetails') p.open(item)
       else if (id === 'watched') {
         if (item._virtual) {

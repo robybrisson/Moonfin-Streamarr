@@ -21,7 +21,7 @@ const hasProgress = (item) => {
 // while the rows show another order, and `first` and `last` say which way the row can still move.
 export const itemMenuActions = (item, {
   isAdmin = false, isJellyfin = true, isSilo = false, canManageCollections = false, inCollection = false, playlist = null,
-  playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false, bulkSeasons = null, bulkSeasonNumber = null,
+  playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false, bulkSeasons = null, bulkSeasonNumber = null, selectSeason = false,
 } = {}) => {
   if (!item) return []
   const type = item.Type
@@ -30,11 +30,13 @@ export const itemMenuActions = (item, {
   const hasSeries = Boolean(item.SeriesId)
   const out = []
   if (item._virtual) {
+    if (type === 'Season' && selectSeason) out.push({ id: 'selectSeason', icon: 'series', label: $L('Select Season') })
     out.push({ id: 'watched', icon: played ? 'menu_visibilityOff' : 'menu_visibility', label: played ? $L('Mark as Unwatched') : $L('Mark as Watched') })
     if (type === 'Season' && bulkSeasons && bulkSeasons.length > 1) out.push({ id: 'watchedBulk', icon: 'menu_visibility', label: $L('Mark Seasons up to {number} as Watched').replace('{number}', bulkSeasonNumber) })
     return out
   }
   if (MEDIA_TYPES.indexOf(type) !== -1) {
+    if (type === 'Season' && selectSeason) out.push({ id: 'selectSeason', icon: 'series', label: $L('Select Season') })
     if (isContinueWatchingOrNextUp && playImmediately) {
       if (type !== 'Audio') out.push({ id: 'viewDetails', icon: 'menu_info', label: $L('Go to Details') })
     } else {

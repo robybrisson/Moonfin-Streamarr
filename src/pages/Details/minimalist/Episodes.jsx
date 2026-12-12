@@ -301,10 +301,13 @@ export default function Episodes(props) {
     const tab = bar && bar.current && bar.current()
     return Number(tab ? tab.id : active())
   }
-  const startSeasonHold = () => {
-    if (!props.onSeasonLong) return true
-    // An object target, never the bare number: season 0 is falsy and holdPress drops it.
-    hold.start({ season: focusedSeason() }, (v) => props.onSeasonLong(v.season))
+  // A plain OK on a season pill opens the season menu at once. IR remotes (Sofabaton) may
+  // send repeats/a quick release instead of a clean keydown-hold, so a hold-only menu is
+  // unreachable there; the menu's first entry selects the season, so short OK loses nothing.
+  const openSeasonMenu = () => {
+    if (!props.onSeasonLong) return false
+    const n = focusedSeason()
+    props.onSeasonLong(n, () => { pick(String(n)); enterRail() })
     return true
   }
 
@@ -361,17 +364,12 @@ export default function Episodes(props) {
         }
         return true
       }}
-      // Capture, so the small TabBar's own OK (pick the tab) can't swallow a held OK on a
-      // season pill before the hold starts; a short press still picks on release below.
-      onCaptureEnter={() => (m.part === 'tabs' ? startSeasonHold() : false)}
-      onCaptureEnterRelease={() => {
-        if (m.part !== 'tabs') return false
-        return hold.end((v) => {
-          if (v && v.season != null && !props.large) pick(String(v.season))
-        })
-      }}
+      // Capture, so the small TabBar's own OK can't swallow OK on a season pill before
+      // the season menu opens; the release is swallowed so it can't pick from the menu.
+      onCaptureEnter={() => (m.part === 'tabs' ? openSeasonMenu() : false)}
+      onCaptureEnterRelease={() => m.part === 'tabs'}
       onEnter={() => {
-        if (m.part === 'tabs') return startSeasonHold()
+        if (m.part === 'tabs') return openSeasonMenu()
         if (m.part !== 'rail') return true
         const ep = m.list[cur()]
         if (!ep) return true
@@ -385,7 +383,7 @@ export default function Episodes(props) {
         return true
       }}
       onMenu={() => {
-        if (m.part === 'tabs' && props.onSeasonLong) { props.onSeasonLong(focusedSeason()); return true }
+        if (m.part === 'tabs') return openSeasonMenu()
         const ep = m.part === 'rail' && m.list[cur()]
         if (!ep || !props.onEpisodeLong) return false
         props.onEpisodeLong(ep)
@@ -393,7 +391,6 @@ export default function Episodes(props) {
       }}
       onEnterRelease={() => {
         return hold.end((v) => {
-          if (v && v.season != null) return
           if (props.onEpisodeSelect) props.onEpisodeSelect(v)
         })
       }}

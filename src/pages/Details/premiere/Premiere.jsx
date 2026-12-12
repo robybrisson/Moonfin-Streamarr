@@ -414,7 +414,7 @@ export default function Premiere(props) {
             onEpisodesEdge={(dir) => vertical(dir) && move(EPISODES_ID, dir)}
             onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
             onEpisodeLong={(e) => page.onCellLong({ item: e, kind: 'card' })}
-            onSeasonLong={(n) => page.onSeasonLong && page.onSeasonLong(n)}
+            onSeasonLong={(n, sel) => page.onSeasonLong && page.onSeasonLong(n, sel)}
             onEpisodesFocus={() => {}}
             onSeasonShown={page.pickSeason}
             onEpisodesResize={layout}

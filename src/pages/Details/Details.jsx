@@ -1373,14 +1373,14 @@ export default function Details(props) {
     seasons.sort((a, b) => a.IndexNumber - b.IndexNumber)
     return { ...L, seasons, seriesEpisodes: (L.seriesEpisodes || []).concat(virtualEpisodes) }
   }
-  const onSeasonLong = (number) => {
+  const onSeasonLong = (number, onSelectSeason) => {
     const seasons = (mergedLists(m.lists).seasons || []).filter((x) => x.IndexNumber != null)
     const season = seasons.find((x) => x.IndexNumber === number)
     if (!season) return
     const user = store && store.user
     const isAdmin = !!(user && user.Policy && user.Policy.IsAdministrator)
     const bulk = seasons.filter((x) => x.IndexNumber <= number && x.IndexNumber > 0)
-    modal('openItemMenu', season, { isAdmin, bulkSeasons: bulk.length > 1 ? bulk : null, bulkSeasonNumber: number })
+    modal('openItemMenu', season, { isAdmin, bulkSeasons: bulk.length > 1 ? bulk : null, bulkSeasonNumber: number, onSelectSeason })
   }
   // A menu's Play opens the title under the player. A playlist's own rows play where they are.
   const playCard = (it) => {

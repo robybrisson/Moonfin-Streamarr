@@ -358,7 +358,7 @@ export default function Minimalist(props) {
           onSeasonShown={page.pickSeason}
           onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
           onEpisodeLong={(e) => page.onCellLong({ kind: 'episode', item: e })}
-            onSeasonLong={(n) => page.onSeasonLong && page.onSeasonLong(n)}
+            onSeasonLong={(n, sel) => page.onSeasonLong && page.onSeasonLong(n, sel)}
         />
       </view>
       <SectionModal ref={(n) => (sheet = n)} tokens={tokens()} onModalAction={onModalAction} onModalClose={() => closeSheet()} />

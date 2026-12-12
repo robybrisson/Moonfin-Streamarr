@@ -62,7 +62,7 @@ import { afterDraw } from '../ui/afterDraw.js'
 cache.setCacheStorage(storage)
 
 // The first eight sections load with Home and the rest as focus comes near them.
-const EAGER_SECTIONS = 24
+const EAGER_SECTIONS = 10
 const NEAR_ROWS_ABOVE = 2
 const NEAR_ROWS_BELOW = 5
 // The sections built before loading ends.

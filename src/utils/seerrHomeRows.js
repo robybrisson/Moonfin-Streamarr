@@ -238,7 +238,7 @@ const normalizeGenreItem = (genre, mediaType) => {
 const normalizeStudioItem = (studio) => ({
 	Id: `seerr-studio-${studio.id}`,
 	Name: studio.name,
-	_externalLogoUrl: seerrApi.getImageUrl('/' + studio.logo, 'w780_filter(duotone,ffffff,bababa)'),
+	_externalLogoUrl: seerrApi.getImageUrl('/' + studio.logo, 'w300_filter(duotone,ffffff,bababa)'),
 	_seerr: true,
 	_seerrType: 'studio',
 	_seerrRaw: {studioId: studio.id, studioName: studio.name}
@@ -247,7 +247,7 @@ const normalizeStudioItem = (studio) => ({
 const normalizeNetworkItem = (network) => ({
 	Id: `seerr-network-${network.id}`,
 	Name: network.name,
-	_externalLogoUrl: seerrApi.getImageUrl('/' + network.logo, 'w780_filter(duotone,ffffff,bababa)'),
+	_externalLogoUrl: seerrApi.getImageUrl('/' + network.logo, 'w300_filter(duotone,ffffff,bababa)'),
 	_seerr: true,
 	_seerrType: 'network',
 	_seerrRaw: {networkId: network.id, networkName: network.name}

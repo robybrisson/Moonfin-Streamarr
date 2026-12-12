@@ -47,11 +47,12 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
   const navLibraries = librariesForNav(libraries, showLiveTv, { hideLiveTv: kids }).filter((lib) => !isStreamarrLibrary(lib))
   const friends = friendsTick >= 0 ? friendsState() : { social: false, badge: 0 }
   return {
-    showShuffle: s.showShuffleButton !== false,
+    // Hard-hidden in the fork: Seerr is a source, not a screen; no Surprise Me.
+    showShuffle: false,
     showGenres: s.showGenresButton !== false,
     showFavorites: s.showFavoritesButton !== false,
     showLiveTv,
-    showSeerr: !kids && !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
+    showSeerr: false,
     showCalendar: !kids && s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
     showSyncPlay: !kids && s.syncplayEnabled !== false && s.showSyncPlayButton !== false,
     navLibraries,

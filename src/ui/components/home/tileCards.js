@@ -62,13 +62,14 @@ export const shapeTileRow = (row, look, s) => {
 export const tileRowBox = (row, s, top = 0) => {
   const titleY = top
   const scrollerY = top + LINE + 16
-  const cardsY = scrollerY + 10
+  const cardsY = scrollerY + 14
   const cards = row.cards || []
   const tallest = row.isGameRow
     ? cards.reduce((h, c) => Math.max(h, c.h + GAME_MARGIN * 2), 0)
     : row.type === 'logo' ? LOGO.h : TILE.h
-  const laneH = 10 + tallest + 10
+  // Bottom room for the 1.05 focus scale + border so tiles/text never clip.
+  const laneH = 14 + tallest + 26
   const descY = scrollerY + laneH
-  const h = descY + (showsGameDescription(row, s) ? GAME_DESCRIPTION_H : 0) + 10
+  const h = descY + (showsGameDescription(row, s) ? GAME_DESCRIPTION_H : 0) + 18
   return { titleY, subtitleY: 0, scrollerY, cardsY, laneH, panelY: 0, descY, h, top, tiles: true }
 }

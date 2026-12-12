@@ -83,7 +83,7 @@ export const youtubeNetworkItem = () => ({
   Id: 'indiearr-network-youtube',
   Name: 'YouTube',
   _indieNetwork: true,
-  _externalLogoUrl: 'images/youtube-logo.png',
+  _externalLogoUrl: 'images/youtube-network-tile.png',
 })
 
 // Search over the ranked catalogue: every query token must match the

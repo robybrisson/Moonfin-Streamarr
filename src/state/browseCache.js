@@ -11,8 +11,8 @@ import { isKidsMode } from '../utils/kidsMode.js'
 // by stock restores rows for sections that never include them — and re-saves itself with a fresh
 // timestamp, so the Discover rows never load on a build installed over stock. The fork keeps its
 // own cache key; the stock key is cleaned up as stale.
-const STORAGE_KEY_BROWSE = 'browse_cache_streamarr_v2'
-const STALE_BROWSE_KEYS = ['browse_cache_v4', 'browse_cache_v5', 'browse_cache_v6', 'browse_cache_streamarr_v1']
+const STORAGE_KEY_BROWSE = 'browse_cache_streamarr_v3'
+const STALE_BROWSE_KEYS = ['browse_cache_v4', 'browse_cache_v5', 'browse_cache_v6', 'browse_cache_streamarr_v1', 'browse_cache_streamarr_v2']
 
 export const CACHE_TTL_VOLATILE = 5 * 60 * 1000
 export const CACHE_TTL_LIBRARIES = 30 * 60 * 1000

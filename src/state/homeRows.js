@@ -608,13 +608,31 @@ const withIndieMerged = async (cfg, items) => {
   return mergeIndieIntoRow(items, candidates, { limit: ROW_LIMIT, genres: INDIE_MERGE_ROWS[cfg.id] })
 }
 
+// Networks/Studios logos monochrome like Roku: Moonbase serves white versions
+// of dark TMDB logos; Seerr's are colored/dark and wash out on dark tiles.
+let studioLogosPromise = null
+const withWhiteLogos = async (items) => {
+  if (!api.getStudioLogos) return items
+  studioLogosPromise = studioLogosPromise || api.getStudioLogos().catch(() => null)
+  const logoList = await studioLogosPromise
+  if (!logoList || !logoList.success || !Array.isArray(logoList.companies)) return items
+  const { byName, byNormalizedName } = studioLogoIndex(logoList.companies, getServerUrl(), getApiKey())
+  const norm = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  return items.map((it) => {
+    if (it._indieNetwork) return it
+    const logo = byName.get(String(it.Name || '').trim().toLowerCase()) || byNormalizedName.get(norm(it.Name))
+    return logo ? { ...it, _externalLogoUrl: logo } : it
+  })
+}
+
 const loadSeerr = async (ctx, section) => {
   const seerr = await seerrSignedIn(ctx)
   const cfg = seerr && getSeerrHomeRowConfigs().find((c) => c.id === SEERR_SECTION_TO_CONFIG[section.id])
   if (!cfg) return []
   const items = await fetchSeerrHomeRow(cfg.id, { userId: seerr.user && seerr.user.seerrUserId })
   const sorted = cfg.type === 'shortcut' ? items : sortExternalItems(items, ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder)
-  const merged = await withIndieMerged(cfg, sorted).catch(() => sorted)
+  let merged = await withIndieMerged(cfg, sorted).catch(() => sorted)
+  if (cfg.type === 'studio' || cfg.type === 'network') merged = await withWhiteLogos(merged).catch(() => merged)
   const tiles = cfg.type === 'genre' || cfg.type === 'studio' || cfg.type === 'network' || cfg.type === 'shortcut'
   const type = cfg.cardType === 'portrait' ? 'poster' : cfg.cardType === 'logo' ? 'logo' : 'landscape'
   return [row(section.id, cfg.title, merged, type, { isSeerrRow: true, isTileRow: tiles })]

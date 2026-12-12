@@ -296,7 +296,7 @@ export const SYNCABLE_KEYS = [
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows',
   'displayAudioRows', 'displayRewatchRow', 'playlistsRowShowEpisodes',
   'favoritesRowSortBy', 'collectionsRowSortBy', 'genresRowSortBy', 'genresRowItemFilter', 'collectionsRowShowEpisodes',
-  'stillWatchingBehavior', 'watchedIndicatorBehavior', 'showPosterLabels',
+  'watchedIndicatorBehavior', 'showPosterLabels',
   'playbackTimeAboveLeft', 'playbackTimeAboveCenter', 'playbackTimeAboveRight',
   'playbackTimeBelowLeft', 'playbackTimeBelowCenter', 'playbackTimeBelowRight',
   'musicPlaybackTimeDisplay', 'liveTvChannelSortBy',
@@ -611,6 +611,20 @@ const syncFromServer = sharePending((serverUrl, token) => `${serverUrl}|${token}
 // focused card keeps growing and scrolling lags. Once per device, a stored on becomes off, after
 // the login pull, so the change pushes back to the server profile and sticks. The toggle in
 // Settings still turns it back on.
+// The fork defaults the Still Watching prompt off and keeps it device-local (not synced), but a
+// profile carried over from stock Moonfin stores it on. Once per device, force it off after the
+// login pull. The toggle in Settings still turns it back on.
+const FORK_STILL_WATCHING_MIGRATION_KEY = 'streamarrForkStillWatchingMigrated'
+const migrateForkStillWatching = async () => {
+  try {
+    if (await getFromStorage(FORK_STILL_WATCHING_MIGRATION_KEY)) return
+    if (settings.get('stillWatchingBehavior') !== 'disabled') settings.set('stillWatchingBehavior', 'disabled')
+    await saveToStorage(FORK_STILL_WATCHING_MIGRATION_KEY, true)
+  } catch (e) {
+    console.warn('[settingsSync] still watching migration failed:', e.message)
+  }
+}
+
 const FORK_ZOOM_MIGRATION_KEY = 'streamarrForkZoomMigrated'
 const migrateForkFocusZoom = async () => {
   try {
@@ -678,6 +692,7 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
     // which the fork's off default never reaches. Migrate it once here, before the queued
     // push goes out, so the off value lands on the server profile too.
     await migrateForkFocusZoom()
+    await migrateForkStillWatching()
     // Anything queued while the pull ran goes out now with the merged settings.
     if (pendingPush && !pushTimer) pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
     applyLogging()

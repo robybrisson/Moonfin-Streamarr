@@ -374,7 +374,7 @@ export const defaultSettings = {
 	nextUpBehavior: 'extended',
 	nextUpCountdownStyle: 'both',
 	nextUpTimeout: 7,
-	stillWatchingBehavior: 'medium',
+	stillWatchingBehavior: 'disabled',
 	skipForwardLength: 30000,
 	controlsHideDelay: 5000,
 	// Percent the player controls dim while HDR plays.

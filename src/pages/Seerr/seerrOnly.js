@@ -69,12 +69,28 @@ export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
     return collection ? { item: seerrCollectionItem(collection) } : { blocked: true }
   }
   const type = mediaType === 'tv' ? 'tv' : 'movie'
-  const [details, user, publicSettings] = await Promise.all([
-    (type === 'tv' ? seerrApi.getTv(mediaId) : seerrApi.getMovie(mediaId)).catch(() => null),
+  const fetchDetails = (language) => (type === 'tv' ? seerrApi.getTv(mediaId, language) : seerrApi.getMovie(mediaId, language)).catch(() => null)
+  const [fetched, user, publicSettings] = await Promise.all([
+    fetchDetails(),
     seerrApi.getUser().catch(() => null),
     seerrApi.getPublicSettings().catch(() => null),
   ])
-  if (!details) return { blocked: true }
+  if (!fetched) return { blocked: true }
+  // TMDB only holds some titles in their original language: the default-locale
+  // detail comes back with no poster, date, genres or plot (Les Engagés du
+  // sucre). Refetch in the original language and fill the gaps.
+  let details = fetched
+  const sparse = !details.posterPath && !details.overview && !(details.genres || []).length
+  if (sparse && details.originalLanguage) {
+    const localized = await fetchDetails(details.originalLanguage)
+    if (localized) {
+      details = { ...details }
+      Object.keys(localized).forEach((k) => {
+        const v = localized[k]
+        if (v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)) details[k] = v
+      })
+    }
+  }
   const owned = libraryIdOf(details.mediaInfo)
   if (owned) return loadRecord(owned, null)
   const item = buildSeerrDetailItem(details, type, discoverRegion(user, publicSettings))

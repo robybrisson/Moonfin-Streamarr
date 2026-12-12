@@ -941,12 +941,12 @@ export const search = async (query, page = 1) => {
 	return request(`/search?query=${encodeURIComponent(query)}&page=${page}`);
 };
 
-export const getMovie = async (tmdbId) => {
-	return request(`/movie/${tmdbId}`);
+export const getMovie = async (tmdbId, language) => {
+	return request(`/movie/${tmdbId}${language ? `?language=${encodeURIComponent(language)}` : ''}`);
 };
 
-export const getTv = async (tmdbId) => {
-	return request(`/tv/${tmdbId}`);
+export const getTv = async (tmdbId, language) => {
+	return request(`/tv/${tmdbId}${language ? `?language=${encodeURIComponent(language)}` : ''}`);
 };
 
 export const getPerson = async (tmdbId) => {

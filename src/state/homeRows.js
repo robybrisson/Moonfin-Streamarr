@@ -600,7 +600,7 @@ const seerrSignedIn = async (ctx) => {
 const INDIE_MERGE_ROWS = { trending: null, newTv: null, popularTv: null }
 const withIndieMerged = async (cfg, items) => {
   if (cfg.id === 'networks') {
-    return (await indiearrApi.health().catch(() => false)) ? items.concat(youtubeNetworkItem()) : items
+    return (await indiearrApi.health().catch(() => false)) ? [youtubeNetworkItem()].concat(items) : items
   }
   if (!(cfg.id in INDIE_MERGE_ROWS)) return items
   const candidates = await indiearrApi.discover().catch(() => [])

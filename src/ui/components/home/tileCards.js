@@ -61,14 +61,14 @@ export const shapeTileRow = (row, look, s) => {
 // above and below its cards, a Modern game row's description, and 30px under the row.
 export const tileRowBox = (row, s, top = 0) => {
   const titleY = top
-  const scrollerY = top + LINE + 20
-  const cardsY = scrollerY + 20
+  const scrollerY = top + LINE + 16
+  const cardsY = scrollerY + 10
   const cards = row.cards || []
   const tallest = row.isGameRow
     ? cards.reduce((h, c) => Math.max(h, c.h + GAME_MARGIN * 2), 0)
     : row.type === 'logo' ? LOGO.h : TILE.h
-  const laneH = 20 + tallest + 20
+  const laneH = 10 + tallest + 10
   const descY = scrollerY + laneH
-  const h = descY + (showsGameDescription(row, s) ? GAME_DESCRIPTION_H : 0) + 30
+  const h = descY + (showsGameDescription(row, s) ? GAME_DESCRIPTION_H : 0) + 10
   return { titleY, subtitleY: 0, scrollerY, cardsY, laneH, panelY: 0, descY, h, top, tiles: true }
 }

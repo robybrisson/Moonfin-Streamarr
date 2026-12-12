@@ -654,6 +654,34 @@ const migrateForkNav = async () => {
   }
 }
 
+// Home law: Continue, Next Up, Recently Added, then Discover (Trending, New
+// Movies/Series, Popular, Genres, Networks with the YouTube tile, Studios,
+// Upcoming last). A profile carried over from stock/Roku can store those
+// rows disabled; force them on once per device after the login pull. The
+// discovery rows are also injected in planHomeRows regardless of layout.
+const FORK_HOME_ROWS_MIGRATION_KEY = 'streamarrForkHomeRowsMigrated'
+const FORK_HOME_ROW_IDS = ['resume', 'nextup', 'latest-media', 'seerr_trending', 'seerr_new_movies', 'seerr_new_series', 'seerr_popular_movies', 'seerr_popular_series', 'seerr_movie_genres', 'seerr_series_genres', 'seerr_networks', 'seerr_studios', 'seerr_upcoming_movies', 'seerr_upcoming_series']
+const migrateForkHomeRows = async () => {
+  try {
+    if (await getFromStorage(FORK_HOME_ROWS_MIGRATION_KEY)) return
+    const rows = settings.get('homeRows')
+    if (Array.isArray(rows)) {
+      let changed = false
+      const next = rows.map((row) => {
+        if (row && FORK_HOME_ROW_IDS.indexOf(row.id) >= 0 && row.enabled !== true) { changed = true; return { ...row, enabled: true } }
+        return row
+      })
+      FORK_HOME_ROW_IDS.forEach((id) => {
+        if (!next.some((row) => row && row.id === id)) { next.push({ id, name: id, enabled: true, order: next.length }); changed = true }
+      })
+      if (changed) settings.set('homeRows', next)
+    }
+    await saveToStorage(FORK_HOME_ROWS_MIGRATION_KEY, true)
+  } catch (e) {
+    console.warn('[settingsSync] home rows migration failed:', e.message)
+  }
+}
+
 const FORK_ZOOM_MIGRATION_KEY = 'streamarrForkZoomMigrated'
 const migrateForkFocusZoom = async () => {
   try {
@@ -724,6 +752,7 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
     await migrateForkStillWatching()
     await migrateForkScreensaverTimeout()
     await migrateForkNav()
+    await migrateForkHomeRows()
     // Anything queued while the pull ran goes out now with the merged settings.
     if (pendingPush && !pushTimer) pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
     applyLogging()

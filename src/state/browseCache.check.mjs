@@ -97,7 +97,7 @@ const rows = [{ id: 'resume', readHead: () => {}, hasMore: true, items: [{ Id: '
 saveBrowseCache(rows, [{ Id: 'lib1' }], [{ Id: 'f' }], { serverUrl: 'http://s', userId: 'u' })
 memoryCache.featuredConfigKey = 'later'
 await timers.shift()()
-const saved = store.browse_cache_streamarr_v1
+const saved = store.browse_cache_streamarr_v2
 assert.equal(saved.featuredConfigKey, 'bar-key')
 assert.equal(saved.rowConfigKey, 'merged-recent')
 assert.equal(saved.recentAt, 1234)

@@ -62,7 +62,7 @@ import { afterDraw } from '../ui/afterDraw.js'
 cache.setCacheStorage(storage)
 
 // The first eight sections load with Home and the rest as focus comes near them.
-const EAGER_SECTIONS = 8
+const EAGER_SECTIONS = 24
 const NEAR_ROWS_ABOVE = 2
 const NEAR_ROWS_BELOW = 5
 // The sections built before loading ends.
@@ -476,9 +476,12 @@ function FullHome(props) {
     )
   const restore = (rowData) => {
     slots.forEach((slot) => {
-      slot.started = true
-      slot.loaded = true
       slot.rows = (rowData || []).filter((r) => r._section === slot.section.id)
+      // A section the cache holds nothing for was never loaded when the cache
+      // was written (rows save as they land). Marking it loaded-empty kept
+      // Genres/Networks/Studios off Home for good; leave it to load now.
+      slot.started = slot.rows.length > 0
+      slot.loaded = slot.rows.length > 0
     })
     publish()
   }
@@ -501,7 +504,7 @@ function FullHome(props) {
     if (!cache.hasDynamicRowConfig(st)) {
       if (mem.rowConfigKey === key && mem.rowData && mem.libraries && mem.featuredItems && cache.isCacheValid(mem.timestamp, cache.CACHE_TTL_VOLATILE)) {
         restore(mem.rowData)
-        return { g, featured: [mem.featuredItems, mem.featuredConfigKey] }
+        return { g, featured: [mem.featuredItems, mem.featuredConfigKey], after: () => loadSlots(slots.filter((slot) => !slot.started), g).then(() => g === gen && publish()) }
       }
       // Silo's artwork is signed and only known once its item is read in this session, so stored
       // rows would come back without pictures.
@@ -526,6 +529,7 @@ function FullHome(props) {
           g,
           featured: [stored.featuredItems, stored.featuredConfigKey],
           after: () => {
+            loadSlots(slots.filter((slot) => !slot.started), g).then(() => g === gen && publish())
             if (!cache.isCacheValid(mem.recentAt, cache.CACHE_TTL_LIBRARIES)) refreshRecentRows()
             if (!cache.isCacheValid(stored.timestamp, cache.CACHE_TTL_VOLATILE)) {
               refreshVolatileData(true)

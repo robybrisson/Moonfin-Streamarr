@@ -294,6 +294,19 @@ export default function Episodes(props) {
 
   // A held OK opens the card's menu, so a card acts on release.
   const hold = holdPress()
+  // The season pill under focus: the large strip picks as it moves, the small bar only on OK,
+  // so its focused tab can differ from the open season.
+  const focusedSeason = () => {
+    if (props.large) return Number(active())
+    const tab = bar && bar.current && bar.current()
+    return Number(tab ? tab.id : active())
+  }
+  const startSeasonHold = () => {
+    if (!props.onSeasonLong) return true
+    // An object target, never the bare number: season 0 is falsy and holdPress drops it.
+    hold.start({ season: focusedSeason() }, (v) => props.onSeasonLong(v.season))
+    return true
+  }
 
   return (
     <view
@@ -348,12 +361,17 @@ export default function Episodes(props) {
         }
         return true
       }}
+      // Capture, so the small TabBar's own OK (pick the tab) can't swallow a held OK on a
+      // season pill before the hold starts; a short press still picks on release below.
+      onCaptureEnter={() => (m.part === 'tabs' ? startSeasonHold() : false)}
+      onCaptureEnterRelease={() => {
+        if (m.part !== 'tabs') return false
+        return hold.end((v) => {
+          if (v && v.season != null && !props.large) pick(String(v.season))
+        })
+      }}
       onEnter={() => {
-        if (m.part === 'tabs') {
-          if (!props.onSeasonLong) return true
-          hold.start(Number(active()), (n) => props.onSeasonLong(n))
-          return true
-        }
+        if (m.part === 'tabs') return startSeasonHold()
         if (m.part !== 'rail') return true
         const ep = m.list[cur()]
         if (!ep) return true
@@ -367,7 +385,7 @@ export default function Episodes(props) {
         return true
       }}
       onMenu={() => {
-        if (m.part === 'tabs' && props.onSeasonLong) { props.onSeasonLong(Number(active())); return true }
+        if (m.part === 'tabs' && props.onSeasonLong) { props.onSeasonLong(focusedSeason()); return true }
         const ep = m.part === 'rail' && m.list[cur()]
         if (!ep || !props.onEpisodeLong) return false
         props.onEpisodeLong(ep)
@@ -375,7 +393,7 @@ export default function Episodes(props) {
       }}
       onEnterRelease={() => {
         return hold.end((v) => {
-          if (typeof v === 'number') return
+          if (v && v.season != null) return
           if (props.onEpisodeSelect) props.onEpisodeSelect(v)
         })
       }}

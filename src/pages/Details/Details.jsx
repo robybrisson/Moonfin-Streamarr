@@ -1314,7 +1314,11 @@ export default function Details(props) {
   // leave it, and a playlist's entries can leave or move.
   const onCellLong = (cell) => {
     const it = cell.item
-    if (!it || it._seerr) return
+    if (!it) return
+    // A held season card (library, virtual or Seerr's) opens the season menu, bulk included.
+    if (it._seerrSeason != null) return onSeasonLong(it._seerrSeason)
+    if (it.Type === 'Season' && it.IndexNumber != null && m.item.Type === 'Series') return onSeasonLong(it.IndexNumber)
+    if (it._seerr) return
     m.actTarget = null
     const user = store && store.user
     const isAdmin = !!(user && user.Policy && user.Policy.IsAdministrator)

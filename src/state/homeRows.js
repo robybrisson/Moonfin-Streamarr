@@ -52,7 +52,7 @@ const ROW_LIMIT = 20
 const CALENDAR_IDS = ['radarr_calendar', 'sonarr_calendar']
 const RESUME_LIMIT = 12
 const NEXT_UP_LIMIT = 24
-const LATEST_LIMIT = 16
+const LATEST_LIMIT = 20
 const PICKED_ROW_LIMIT = 40
 const EXCLUDED_COLLECTION_TYPES = ['boxsets', 'books', 'musicvideos', 'homevideos', 'photos']
 

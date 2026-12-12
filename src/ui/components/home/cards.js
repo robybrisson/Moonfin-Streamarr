@@ -361,7 +361,8 @@ export const shapeRow = (row, look, s) => {
   let cards
   let seeAll = null
   // A library's, a collection's or a calendar's row ends in a See All card.
-  const seesAll = !!((row.isLatestRow && row.library) || row.collection || row.seeAllCalendar)
+  // Recently Added rows scroll a full row newest-to-oldest; no See All card after a few titles.
+  const seesAll = !!(row.collection || row.seeAllCalendar)
   if (look.style === 'classic' || row.forceClassic) {
     // Rows off Home keep poster art. A compact row reads its sizes off the stepped-down setting.
     const cs = compact ? { ...s, homeRowsPosterSize: compactPosterSize(s.homeRowsPosterSize) } : s

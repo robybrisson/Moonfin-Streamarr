@@ -143,7 +143,7 @@ export default function MediaRow(props) {
   const grow = createMemo(() => {
     const c = card()
     if (!c || carousel() || classic() || !focused() || !open() || !c.expands) return 0
-    return Math.max(0, 8 + L().modernCardTitle * 1.2 + c.focusLines.length * 26 + (L().details ? 158 : 0) - 89)
+    return Math.max(0, 8 + L().modernCardTitle * 1.2 + c.focusLines.length * 26 + (L().details ? 196 : 0) - 89)
   })
   // A grown Modern card's ratings, drawn once for the row under whichever card is open.
   const ratingsItem = createMemo(() => {

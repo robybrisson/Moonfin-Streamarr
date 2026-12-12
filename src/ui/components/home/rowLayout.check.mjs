@@ -23,13 +23,13 @@ assert.equal(seasonal.cardsY, 85)
 // My Media and music rows stay Modern under the Carousel look, keeping room for three caption lines.
 const media = rowBox({ id: 'library-tiles', isLibraryRow: true, cards: [{ h: 360 }] }, carousel, s)
 assert.ok(!media.carousel)
-assert.equal(media.laneH, 10 + 360 + 89 + 24)
+assert.equal(media.laneH, 10 + 360 + 122 + 24)
 // The row spacing slider adds its margin under each row.
 assert.equal(rowBox({ id: 'x', cards: [{ h: 360 }] }, { ...carousel, spacing: 34 }, s).h, 1078 + 34)
 
 // Fork: a compact row runs one poster step down with the tighter gap — Modern and Classic.
 const compactModern = rowBox({ id: 'x', compact: true, cards: [{ h: 288 }] }, { style: 'modern', modernItemsBottom: 24, spacing: 0 }, s)
-assert.equal(compactModern.laneH, 10 + 288 + 89 + 24)
+assert.equal(compactModern.laneH, 10 + 288 + 122 + 24)
 assert.equal(compactModern.h, 40 + compactModern.laneH)
 const compactClassic = rowBox({ id: 'x', compact: true, cards: [{ h: 288 }] }, { style: 'classic', spacing: 20 }, { ...s, homeRowsStyle: 'v1' })
 assert.equal(compactClassic.laneH, 20 + 288 + 102 + 20)

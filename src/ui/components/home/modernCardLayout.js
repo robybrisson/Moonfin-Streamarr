@@ -38,7 +38,7 @@ export const modernCardMetrics = ({posterSize, isSquareItem, isStatic}) => {
 };
 
 // Room under a modern card's art for three lines of caption, its title and two lines below.
-export const MODERN_CAPTION_ROOM = 89;
+export const MODERN_CAPTION_ROOM = 122;
 
 // The space below each modern row. The other clients size the padding slider in their own
 // units, so the stored value lands here as a margin. Up to 420 it moves in smaller steps, so

@@ -21,7 +21,7 @@ const hasProgress = (item) => {
 // while the rows show another order, and `first` and `last` say which way the row can still move.
 export const itemMenuActions = (item, {
   isAdmin = false, isJellyfin = true, isSilo = false, canManageCollections = false, inCollection = false, playlist = null,
-  playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false,
+  playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false, bulkSeasons = null, bulkSeasonNumber = null,
 } = {}) => {
   if (!item) return []
   const type = item.Type
@@ -29,6 +29,11 @@ export const itemMenuActions = (item, {
   const played = Boolean(ud.Played)
   const hasSeries = Boolean(item.SeriesId)
   const out = []
+  if (item._virtual) {
+    out.push({ id: 'watched', icon: played ? 'menu_visibilityOff' : 'menu_visibility', label: played ? $L('Mark as Unwatched') : $L('Mark as Watched') })
+    if (type === 'Season' && bulkSeasons && bulkSeasons.length > 1) out.push({ id: 'watchedBulk', icon: 'menu_visibility', label: $L('Mark Seasons up to {number} as Watched').replace('{number}', bulkSeasonNumber) })
+    return out
+  }
   if (MEDIA_TYPES.indexOf(type) !== -1) {
     if (isContinueWatchingOrNextUp && playImmediately) {
       if (type !== 'Audio') out.push({ id: 'viewDetails', icon: 'menu_info', label: $L('Go to Details') })
@@ -37,6 +42,9 @@ export const itemMenuActions = (item, {
       if (playlist && type !== 'Audio') out.push({ id: 'viewDetails', icon: 'menu_info', label: $L('View Details') })
     }
     out.push({ id: 'watched', icon: played ? 'menu_visibilityOff' : 'menu_visibility', label: played ? $L('Mark as Unwatched') : $L('Mark as Watched') })
+    if (type === 'Season' && bulkSeasons && bulkSeasons.length > 1) {
+      out.push({ id: 'watchedBulk', icon: 'menu_visibility', label: $L('Mark Seasons up to {number} as Watched').replace('{number}', bulkSeasonNumber) })
+    }
     // A rewatch stopped part way keeps Played with a position and sits in Continue Watching too.
     if ((ud.PlaybackPositionTicks || 0) > 0) out.push({ id: 'hideContinueWatching', icon: 'menu_visibilityOff', label: $L('Hide from Continue Watching') })
     if (type === 'Episode' && hasSeries) out.push({ id: 'hideNextUp', icon: 'menu_visibilityOff', label: $L('Hide from Next Up') })

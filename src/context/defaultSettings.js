@@ -163,6 +163,7 @@ export const defaultSettings = {
 	nextUpMaxDays: 365,
 	hiddenContinueWatchingItems: null,
 	hiddenNextUpSeries: null,
+	virtualWatched: null,
 	showHomeBackdrop: true,
 	homeBackdropStyle: 'fullScreen',
 	detailsBackdropEnabled: true,

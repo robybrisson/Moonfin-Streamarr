@@ -640,6 +640,7 @@ export default function Layout(props) {
             onSeasonShown={p.pickSeason}
             onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
             onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}
+            onSeasonLong={(n) => p.onSeasonLong && p.onSeasonLong(n)}
             onEpisodesResize={() => layout()}
           />
         </Cut>

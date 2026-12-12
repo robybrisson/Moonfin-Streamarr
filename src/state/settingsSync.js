@@ -271,7 +271,7 @@ export const SYNCABLE_KEYS = [
   'mergeContinueWatchingNextUp',
   'continueWatchingDefaultAction',
   'nextUpMaxDays',
-  'hiddenContinueWatchingItems', 'hiddenNextUpSeries',
+  'hiddenContinueWatchingItems', 'hiddenNextUpSeries', 'virtualWatched',
   'mdblistEnabled', 'mdblistRatingSources', 'tmdbEpisodeRatingsEnabled',
   'mdblistWatchingNowEnabled',
   'imdbTop250MoviesEnabled', 'imdbTop250TvShowsEnabled', 'imdbMostPopularMoviesEnabled',

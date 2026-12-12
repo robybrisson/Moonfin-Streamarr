@@ -17,6 +17,7 @@ import { OverNav } from '../../layers.jsx'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
 import { pollForSubtitleAppearance, remoteSubtitleNotAppearedMessage, subtitleDownloadLanguages, toSubtitleLanguage } from './remoteSubtitleUtils.js'
 import { itemMenuActions, MEDIA_TYPES } from './itemMenuActions.js'
+import { readVirtualWatched, saveVirtualWatched, withVirtualEpisode, withVirtualSeason } from '../../../utils/virtualWatched.js'
 import { api, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import {
@@ -168,6 +169,8 @@ export default function DetailModals(props) {
         collectionMemberships: m.collections,
         isContinueWatchingOrNextUp: Boolean(ctx.isContinueWatchingOrNextUp),
         playImmediately: Boolean(ctx.playImmediately),
+        bulkSeasons: ctx.bulkSeasons || null,
+        bulkSeasonNumber: ctx.bulkSeasonNumber,
       })
     const actions = actionsOf()
     if (!actions.length) return false
@@ -207,7 +210,25 @@ export default function DetailModals(props) {
     try {
       if (id === 'play') p.playCard(item)
       else if (id === 'viewDetails') p.open(item)
-      else if (id === 'watched') await api.setWatched(item.Id, !ud.Played)
+      else if (id === 'watched') {
+        if (item._virtual) {
+          const map = readVirtualWatched()
+          saveVirtualWatched(item.Type === 'Season'
+            ? withVirtualSeason(map, item._tmdbId, item.IndexNumber, !ud.Played)
+            : withVirtualEpisode(map, item._tmdbId, item.ParentIndexNumber, item.IndexNumber, !ud.Played))
+        } else await api.setWatched(item.Id, !ud.Played)
+        if (p && p.onWatchedBulk) p.onWatchedBulk()
+      }
+      else if (id === 'watchedBulk') {
+        let map = readVirtualWatched()
+        for (const season of ctx.bulkSeasons || []) {
+          if (season._virtual) map = withVirtualSeason(map, season._tmdbId, season.IndexNumber, true)
+          else await api.setWatched(season.Id, true)
+        }
+        saveVirtualWatched(map)
+        toast($L('Marked seasons up to {number} as watched').replace('{number}', ctx.bulkSeasonNumber))
+        if (p && p.onWatchedBulk) p.onWatchedBulk()
+      }
       else if (id === 'favorite') await api.setFavorite(item.Id, !ud.IsFavorite)
       else if (id === 'hideContinueWatching') {
         settings.set('hiddenContinueWatchingItems', hide(s.hiddenContinueWatchingItems, item.SeriesId || item.Id))

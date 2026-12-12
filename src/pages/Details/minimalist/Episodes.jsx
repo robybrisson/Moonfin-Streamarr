@@ -115,7 +115,7 @@ export default function Episodes(props) {
       // A show only Seerr knows has its seasons in the episodes' place, each opening its request.
       const list = d.seerrSeasons && d.seerrSeasons.length ? d.seerrSeasons : groups.get(season) || []
       m.list = list
-      const showsTabs = numbers.length > 1
+      const showsTabs = numbers.length >= 1
       const large = Boolean(props.large)
       const cw = large ? Math.round(props.cardW || 350) : SMALL.w
       const gap = large ? LARGE.gap : SMALL.gap
@@ -176,7 +176,7 @@ export default function Episodes(props) {
       const url = { settings: d.settings, cardWidth: cw / 2 }
       setCards(
         list.map((ep, i) => {
-          const num = ep.IndexNumber != null ? String(ep.IndexNumber) : null
+          const num = ep.IndexNumber != null ? (ep.ParentIndexNumber != null ? `S${ep.ParentIndexNumber}E${ep.IndexNumber}` : String(ep.IndexNumber)) : null
           const numW = num ? textWidth(num, mt.num, 'bold') : 0
           const pct = (ep.UserData && ep.UserData.PlayedPercentage) || 0
           const tx = text[i]
@@ -349,6 +349,11 @@ export default function Episodes(props) {
         return true
       }}
       onEnter={() => {
+        if (m.part === 'tabs') {
+          if (!props.onSeasonLong) return true
+          hold.start(Number(active()), (n) => props.onSeasonLong(n))
+          return true
+        }
         if (m.part !== 'rail') return true
         const ep = m.list[cur()]
         if (!ep) return true
@@ -362,14 +367,16 @@ export default function Episodes(props) {
         return true
       }}
       onMenu={() => {
+        if (m.part === 'tabs' && props.onSeasonLong) { props.onSeasonLong(Number(active())); return true }
         const ep = m.part === 'rail' && m.list[cur()]
         if (!ep || !props.onEpisodeLong) return false
         props.onEpisodeLong(ep)
         return true
       }}
       onEnterRelease={() => {
-        return hold.end((ep) => {
-          if (props.onEpisodeSelect) props.onEpisodeSelect(ep)
+        return hold.end((v) => {
+          if (typeof v === 'number') return
+          if (props.onEpisodeSelect) props.onEpisodeSelect(v)
         })
       }}
     >

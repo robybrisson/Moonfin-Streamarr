@@ -949,6 +949,10 @@ export const getTv = async (tmdbId, language) => {
 	return request(`/tv/${tmdbId}${language ? `?language=${encodeURIComponent(language)}` : ''}`);
 };
 
+export const getTvSeason = async (tmdbId, seasonNumber) => {
+	return request(`/tv/${tmdbId}/season/${seasonNumber}`);
+};
+
 export const getPerson = async (tmdbId) => {
 	return request(`/person/${tmdbId}`);
 };
@@ -1196,6 +1200,7 @@ export default {
 	search,
 	getMovie,
 	getTv,
+	getTvSeason,
 	getPerson,
 	getPersonCombinedCredits,
 	getRequests,

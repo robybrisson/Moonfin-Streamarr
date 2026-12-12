@@ -452,6 +452,7 @@ export default function Stage(props) {
           // An episode's own card plays it, and any other opens.
           onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
           onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}
+          onSeasonLong={(n) => p.onSeasonLong && p.onSeasonLong(n)}
           onEpisodesFocus={() => {}}
           onEpisodesResize={() => layout()}
         />

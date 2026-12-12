@@ -98,11 +98,11 @@ see them. The fork merges Indiearr's ranked candidates into the
 existing Discover rows by metadata — no separate Indiearr section:
 
 - Indie candidates interleave into Trending / New Series / Popular
-  Series after every two Seerr titles, capped at a third of each
-  row; the first slot is always Seerr and Seerr order is preserved.
+  Series / Upcoming Series after every two Seerr titles, capped at a
+  third of each row; the first slot is always Seerr and Seerr order is preserved.
   Non-English/French candidates are demoted; series already followed
   are excluded (they're library titles).
-- The one visible seam: a **YouTube tile** at the end of the
+- The one visible seam: a **YouTube tile** first in the
   Networks row — YouTube is these series' network — opening the
   ranked Indiearr catalogue.
 - Indie title pages (Stage style) carry **Play** (download-first via
@@ -126,7 +126,7 @@ fork's defaults:
   once per device and pushes it back to the server profile, so it
   sticks. The Settings toggle still turns it back on.
 - **Own browse-cache key**: the fork keeps its own stored Home cache
-  (`browse_cache_streamarr_v1`) instead of stock's (`browse_cache_v6`,
+  (`browse_cache_streamarr_v4`) instead of stock's (`browse_cache_v6`,
   cleaned up as stale). Stock's cache was written without the Discover
   rows, and Home restored it and re-saved it with a fresh timestamp,
   so the Discover rows never loaded. A fresh key means the first
@@ -170,7 +170,7 @@ git clone https://github.com/<you>/Moonfin-Streamarr.git
 cd Moonfin-Streamarr
 git checkout streamarr-fork
 npm install
-npm run check        # 230 checks — keep them green
+npm run check        # 231 checks — keep them green
 ```
 
 ## Package

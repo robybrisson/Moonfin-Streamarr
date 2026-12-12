@@ -52,7 +52,7 @@ before changing behaviour.
   names differ from local ones; see `SERVER_TO_LOCAL`) and the
   one-time inherited-state migrations (below).
 - Home rows / browse cache — the fork uses its own cache key
-  (`browse_cache_streamarr_v1`); stock Moonfin's cache has no Discover
+  (`browse_cache_streamarr_v4`); stock Moonfin's cache has no Discover
   rows and would hide them.
 - Stream sheet / player — stream options list is windowed (only
   viewport rows drawn); do not regress to laying out the full list per
@@ -80,7 +80,7 @@ over an existing stock install, not just clean installs.
 
 ```sh
 npm install
-npm run check        # 230 checks — keep them green
+npm run check        # 231 checks — keep them green
 npm run package:webos
 ```
 

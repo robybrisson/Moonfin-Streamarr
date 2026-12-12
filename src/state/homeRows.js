@@ -597,7 +597,7 @@ const seerrSignedIn = async (ctx) => {
 // Indiearr candidates merge into the series Discover rows by metadata (no
 // separate section); the Networks row gains the YouTube tile. Indiearr
 // absent or unhealthy leaves every row exactly as Seerr made it.
-const INDIE_MERGE_ROWS = { trending: null, newTv: null, popularTv: null }
+const INDIE_MERGE_ROWS = { trending: null, newTv: null, popularTv: null, upcomingTv: null }
 const withIndieMerged = async (cfg, items) => {
   if (cfg.id === 'networks') {
     return (await indiearrApi.health().catch(() => false)) ? [youtubeNetworkItem()].concat(items) : items

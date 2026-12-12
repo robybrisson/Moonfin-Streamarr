@@ -66,8 +66,8 @@ export const getSeerrHomeRowConfigs = () => [
 	{id: 'upcomingTv', title: $L('Upcoming Series'), type: 'media', cardType: 'portrait'},
 	{id: 'genreMovies', title: $L('Movie Genres'), type: 'genre', mediaType: 'movie', cardType: 'landscape'},
 	{id: 'genreTv', title: $L('Series Genres'), type: 'genre', mediaType: 'tv', cardType: 'landscape'},
-	{id: 'studios', title: $L('Studios'), type: 'studio', cardType: 'logo'},
-	{id: 'networks', title: $L('Networks'), type: 'network', cardType: 'logo'}
+	{id: 'networks', title: $L('Networks'), type: 'network', cardType: 'logo'},
+	{id: 'studios', title: $L('Studios'), type: 'studio', cardType: 'logo'}
 ];
 
 // Maps the plugin's home section names to the local Seerr row config ids

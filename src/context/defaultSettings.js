@@ -430,8 +430,6 @@ export const defaultSettings = {
 	// The Streamarr API on the LAN, reached directly (no Moonbase proxy). Empty auto-derives
 	// from the Jellyfin host on port 8902.
 	streamarrBaseUrl: '',
-	// Streamarr's api_token, sent as X-Streamarr-Token. Device-local: not in SYNCABLE_KEYS.
-	streamarrToken: '',
 	// Indiearr API. Empty auto-derives from the Jellyfin host on port 8904.
 	indiearrBaseUrl: '',
 	showCalendarButton: true,

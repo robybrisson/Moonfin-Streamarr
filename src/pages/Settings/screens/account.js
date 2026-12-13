@@ -371,28 +371,6 @@ CUSTOM.streamarrPanel = (page, row, ctx) => {
   })
 }
 
-// Streamarr's API token (its config's api_token). Stays on this device: settings sync skips it.
-CUSTOM.streamarrTokenPanel = (page, row, ctx) => {
-  const st = page._streamarrTokenPanel || (page._streamarrTokenPanel = { token: settings.all().streamarrToken || '' })
-  return inputBlock('streamarr-token', {
-    sid: 'setting-streamarrToken',
-    label: $L('Streamarr Token'),
-    value: st.token,
-    placeholder: $L('api_token from Streamarr config'),
-    secret: true,
-    onLive: (value) => {
-      st.token = value
-      page.refresh()
-    },
-    onDone: (value) => {
-      const saved = String(value || '').trim()
-      settings.set('streamarrToken', saved)
-      st.token = saved
-      page.refresh()
-    },
-  })
-}
-
 // Indiearr's base URL. Empty auto-derives from the Jellyfin host (:8904).
 CUSTOM.indiearrPanel = (page, row, ctx) => {
   const st = page._indiearrPanel || (page._indiearrPanel = { address: settings.all().indiearrBaseUrl || '' })

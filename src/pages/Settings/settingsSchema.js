@@ -1354,7 +1354,6 @@ export const SETTINGS_SCHEMA = [
 					// an inputBlock with purpose 'url' saving to settings.streamarrBaseUrl,
 					// mirroring CUSTOM.moonbaseAddress.
 					{kind: KIND.CUSTOM, render: 'streamarrPanel'},
-					{kind: KIND.CUSTOM, render: 'streamarrTokenPanel'},
 					{kind: KIND.INFO, id: 'streamarrBaseUrl', label: () => $L('Streamarr URL'), value: (ctx) => streamarrInUse(ctx.settings.streamarrBaseUrl), icon: 'link'}
 				]
 			},

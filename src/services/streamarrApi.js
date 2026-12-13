@@ -3,7 +3,7 @@
 // so callers show "Streamarr unavailable" rather than crashing the page. Why the last call
 // failed is kept in lastError() / errorMessage(), so a caller can say more than "unavailable".
 import $L from './i18n.js'
-import { getServerUrl } from './jellyfinApi.js'
+import { getApiKey, getServerUrl } from './jellyfinApi.js'
 import * as settings from '../state/settings.js'
 import { configuredBaseUrl, derivedBaseUrl, pollJob } from '../utils/streamarrJob.js'
 
@@ -17,8 +17,6 @@ const POLL_MS = 1500
 
 export const baseUrl = () => configuredBaseUrl(settings.all().streamarrBaseUrl) || derivedBaseUrl(getServerUrl())
 
-const token = () => String(settings.all().streamarrToken || '').trim()
-
 let lastErr = null
 // Why the most recent call failed: { kind: 'config' | 'network' | 'timeout' | 'auth' | 'http' | 'job', status?, message? },
 // or null after a success.
@@ -31,7 +29,7 @@ export const errorMessage = (err = lastErr) => {
 		case 'config':
 			return $L('No Streamarr address. Set the Streamarr URL in Settings.')
 		case 'auth':
-			return $L('Streamarr rejected the token. Check the Streamarr token in Settings.')
+			return $L('Streamarr did not accept your Jellyfin sign-in. Sign out of Jellyfin and back in, then try again.')
 		case 'timeout':
 			return $L('Streamarr took too long to answer.')
 		case 'network':
@@ -51,8 +49,10 @@ const request = async (path, { method = 'GET', body } = {}) => {
 	let timedOut = false
 	const timer = controller ? setTimeout(() => { timedOut = true; controller.abort() }, TIMEOUT_MS) : null
 	const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' }
-	const secret = token()
-	if (secret) headers['X-Streamarr-Token'] = secret
+	// Streamarr checks the Jellyfin session this app is signed in with, so there is no
+	// separate Streamarr token to set up.
+	const session = getApiKey()
+	if (session) headers['X-Emby-Token'] = session
 	try {
 		const response = await fetch(`${base}${path}`, {
 			method,

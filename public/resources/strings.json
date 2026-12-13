@@ -3503,5 +3503,8 @@
     "{count} seeds": "{count} seeds",
     "{size} buffered": "{size} buffered",
     "Already in your library": "Already in your library",
-    "Streamarr": "Streamarr"
+    "Streamarr": "Streamarr",
+    "In Library": "In Library",
+    "Not added": "Not added",
+    "Indiearr unavailable": "Indiearr unavailable"
 }

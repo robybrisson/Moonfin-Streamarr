@@ -132,7 +132,7 @@ export default function StreamarrSheets(props) {
     // The race came up empty: race again, or pick one by hand.
     g.state = 'raceFailed'
     g.reason = streamarrApi.errorMessage()
-    g.focus = 'chooseStream'
+    g.focus = 'raceAgain'
     render()
   }
 
@@ -273,6 +273,14 @@ export default function StreamarrSheets(props) {
         t, title: $L('Streamarr unavailable'),
         message: g.message || $L('Streamarr could not be reached. Check that it is running and the Streamarr URL in Settings is right.'),
         focusId, actions: [{ id: 'close', label: $L('Close') }],
+      })
+    } else if (g && g.kind === 'streams' && g.state === 'raceFailed') {
+      // Moonfin's own alert, as for Cancel Request: Try again (focused), pick one by hand, or
+      // close; left/right moves between them.
+      b = coreAlert({
+        t, title: $L('No stream ready to play'),
+        message: g.reason || $L('Streamarr could not start this stream.'),
+        focusId, actions: [{ id: 'close', label: $L('Close') }, { id: 'chooseStream', label: $L('Choose a stream') }, { id: 'raceAgain', label: $L('Try again') }],
       })
     } else if (g && g.kind === 'streams') {
       const episodeLabel = isTv() && g.season ? `S${pad2(g.season)}E${pad2(g.episode)}${g.episodeTitle ? ` — ${g.episodeTitle}` : ''}` : ''

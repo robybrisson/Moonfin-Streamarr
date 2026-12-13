@@ -173,6 +173,34 @@ export const waitForJob = async (first, { onProgress, cancelled, timeoutMs = WAI
 // fast it's coming in, then how much must still download before playback starts. Newer servers
 // send the buffer target and ETA (buffer_target, buffer_left, start_eta); for an older one the
 // target is estimated as fallbackNeedBytes. Empty lines before the torrent is known.
+// A race-to-play status (job.race from /api/status) as lines: the search, then one line per
+// stream in the race (★ on the one ahead) with its seeds, peers, speed and bytes so far.
+export const raceLines = (race) => {
+	if (!race || typeof race !== 'object') return []
+	const found = Number(race.found) || 0
+	const candidates = Array.isArray(race.candidates) ? race.candidates : []
+	if (race.phase === 'searching' || !candidates.length) {
+		let line = $L('Searching your indexers')
+		if (found > 0) line += ` · ${found} ${$L('found')}`
+		return [line]
+	}
+	const elapsed = Math.floor(Number(race.elapsed) || 0)
+	const window = Math.floor(Number(race.window) || 0)
+	let head = $L('Racing {count} streams').replace('{count}', candidates.length)
+	if (window > 0 && race.phase === 'racing') head += ` · ${elapsed}s ${$L('of')} ${window}s`
+	if (found > 0) head += ` · ${found} ${$L('found')}`
+	const lines = [head]
+	candidates.forEach((c) => {
+		let name = [c.resolution, c.group].filter(Boolean).join(' ') || $L('stream')
+		if (c.leading === true) name = `★ ${name}`
+		const bits = [name, `${Number(c.num_seeds) || 0} ${$L('seeds')}, ${Number(c.num_peers) || 0} ${$L('peers')}`, formatSpeed(c.dlspeed || 0) || '0 KB/s']
+		const got = formatSize(c.downloaded)
+		if (got && Number(c.downloaded) > 0) bits.push(got)
+		lines.push(bits.join(' · '))
+	})
+	return lines
+}
+
 export const bufferLines = (live, fallbackNeedBytes = 50 * 1024 * 1024) => {
 	if (!live) return { connected: '', buffer: '' }
 	const seeds = Number(live.num_seeds) || 0
@@ -252,6 +280,7 @@ export default {
 	waitForJob,
 	progressNote,
 	bufferLines,
+	raceLines,
 	prefetch,
 	status,
 	episodes,

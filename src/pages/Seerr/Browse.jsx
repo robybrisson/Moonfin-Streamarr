@@ -14,6 +14,7 @@ import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { INDIE_TOOLS, INDIE_FILTERS, fetchIndieMatches } from '../../streamarr/browseIndie.js' // streamarr-fork
+import { openIndieTitle } from '../../streamarr/indieDetails.js' // streamarr-fork
 import { POSTER_SIZE_OPTIONS, seerrPosterSize } from '../../utils/gridChrome.js'
 import {
   buildSeerrDiscoverParams, getSeerrSortOptions, getSeerrTvStatusOptions, getSeerrMinRatingOptions, getSeerrMinVoteOptions,
@@ -545,8 +546,8 @@ export default function Browse(props) {
     const entry = st.items[i]
     if (!entry) return
     writeBrowseState(my.key, { focusedId: entry.id, pagesLoaded: my.page })
-    // streamarr-fork: an Indiearr entry opens its own page
-    if (entry.candidate) return router.to(`/indie/item/${encodeURIComponent(entry.id)}`, { candidate: entry.candidate })
+    // streamarr-fork: an Indiearr entry opens on Details, fed by Indiearr
+    if (entry.candidate) return openIndieTitle(entry.candidate)
     // Only the id and type go along, so the title opens on its Seerr page.
     openSeerrItem(router, { id: entry.id, mediaType: entry.media_type || entry.mediaType || (entry.title ? 'movie' : 'tv') })
   }

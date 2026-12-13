@@ -42,7 +42,7 @@ const catalogue = (p) => {
   return [
     { id: 'seerrPlay', when: sr.showsStreamPlay, icon: 'play', label: $L('Play') }, // streamarr-fork
     { id: 'seerrRequest', when: sr.showsRequest, parts: [
-      { id: 'seerrRequest', when: sr.offersRequest, icon: 'request', label: sr.requestLabel, long: true }, // streamarr-fork
+      { id: 'seerrRequest', when: sr.offersRequest, icon: sr.requestIcon || 'request', label: sr.requestLabel, active: Boolean(sr.requestActive), long: true }, // streamarr-fork
       { id: 'seerrCancel', when: sr.canCancelHd, icon: 'cancelRequest', label: $L('Cancel Request') },
     ] },
     { id: 'seerrRequest4k', when: sr.showsRequest4k, parts: [

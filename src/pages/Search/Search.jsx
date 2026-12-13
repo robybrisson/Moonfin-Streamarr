@@ -13,6 +13,7 @@ import { hex } from '../../ui/color.js'
 import { api, getServerUrl, getServerType } from '../../services/jellyfinApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { indieCardFields, searchIndie } from '../../streamarr/searchIndie.js' // streamarr-fork
+import { openIndieTitle } from '../../streamarr/indieDetails.js' // streamarr-fork
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
 import { withoutBlockedItems } from '../../services/parentalControls.js'
 import {
@@ -794,7 +795,7 @@ export default function Search(props) {
   const openCard = (card) => {
     if (card.kind === 'seerr') return openSeerrItem(router, card.raw)
     // streamarr-fork
-    if (card.kind === 'indie') return router.to(`/indie/item/${encodeURIComponent(card.raw.id)}`, { candidate: card.raw })
+    if (card.kind === 'indie') return openIndieTitle(card.raw)
     if (card.kind === 'game') {
       const game = card.raw
       return router.to(gamePath(resolveGameLibraryId(game._library), game.id), { game })

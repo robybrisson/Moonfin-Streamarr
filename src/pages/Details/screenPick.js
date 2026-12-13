@@ -3,7 +3,7 @@ import { drawsMinimalist } from './minimalist/minimalistRules.js'
 import { drawsMarquee } from './marquee/marqueeRules.js'
 
 const ROUTE_TYPES = { '/person/:id': 'Person', '/album/:id': 'MusicAlbum', '/artist/:id': 'MusicArtist' }
-const SEERR_TYPES = { movie: 'Movie', tv: 'Series', person: 'Person', collection: 'BoxSet' }
+const SEERR_TYPES = { movie: 'Movie', tv: 'Series', person: 'Person', collection: 'BoxSet', indie: 'Series' } // streamarr-fork: indie is an Indiearr series
 
 // The item type a details route already names before its record loads, from its pattern and a Seerr
 // route's media type, or empty when only the record can tell.

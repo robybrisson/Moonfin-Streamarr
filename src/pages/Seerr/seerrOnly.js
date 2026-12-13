@@ -11,6 +11,7 @@ import { loadRecord } from '../Details/load.js'
 import { makeMissingCollectionItem } from '../Details/seerrMissingCollectionItems.js'
 import { MEDIA_STATUS } from '../../utils/seerrStatus.js'
 import { fillSparseDetails } from '../../streamarr/seerrDetailsFork.js' // streamarr-fork
+import { loadIndieRecord } from '../../streamarr/indieDetails.js' // streamarr-fork
 
 const HELD = [MEDIA_STATUS.AVAILABLE, MEDIA_STATUS.PARTIALLY_AVAILABLE]
 
@@ -59,6 +60,7 @@ export const seerrCollectionItem = (c) => {
 // collection. One Seerr has nothing to say about, such as when it isn't set up, shows as blocked,
 // with no retry.
 export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
+  if (mediaType === 'indie') return loadIndieRecord(mediaId) // streamarr-fork: an Indiearr (YouTube) title
   const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
   if (!seerr || !seerr.available) return { blocked: true }
   if (mediaType === 'person') {

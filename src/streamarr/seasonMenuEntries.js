@@ -10,6 +10,7 @@ export const virtualItemMenu = (item, { selectSeason, bulkSeasons, bulkSeasonNum
   const type = item.Type
   const played = Boolean((item.UserData || {}).Played)
   const out = []
+  if (type === 'Episode' && item._indie) out.push({ id: 'indiePlay', icon: 'play', label: $L('Play') })
   if (type === 'Season' && selectSeason) out.push(selectSeasonAction())
   out.push({ id: 'watched', icon: played ? 'menu_visibilityOff' : 'menu_visibility', label: played ? $L('Mark as Unwatched') : $L('Mark as Watched') })
   if (type === 'Season' && bulkSeasons && bulkSeasons.length > 1) out.push(watchedBulkAction(bulkSeasonNumber))

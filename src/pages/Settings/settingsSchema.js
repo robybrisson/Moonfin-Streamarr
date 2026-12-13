@@ -25,6 +25,7 @@ import {
 	getAccentColorOptions,
 	getAgeRatingOptions,
 	getAudioLanguageOptions,
+	getAutoAdvanceIntervalOptions,
 	getAutoLoginOptions,
 	getBitrateOptions,
 	getBlurOptions,
@@ -72,6 +73,7 @@ import {
 	getNextUpMaxDaysOptions,
 	getOledModeOptions,
 	getSeerrBadgeStyleOptions,
+	getMediaTypeBadgeOptions,
 	getOverlayColorOptions,
 	getPassthroughModeOptions,
 	getPerformanceModeOptions,
@@ -169,6 +171,8 @@ export const resolve = (value, ctx) => (typeof value === 'function' ? value(ctx)
 // has no episode ratings.
 const ratingsRows = (prefix, rowWhen) => {
 	const key = (name) => ratingKey(prefix, name);
+	const labelsWhen = prefix === 'mediaBar' ? whenMediaBarRatingLabels : null;
+	const badgesWhen = prefix === 'mediaBar' ? whenMediaBarRatingBadges : null;
 	const rows = [
 		{kind: KIND.SECTION, id: key('ratings'), label: () => $L('Ratings')},
 		{kind: KIND.TOGGLE, key: key('mdblistEnabled'), label: () => $L('Additional Ratings'), desc: () => $L('Show MDBList and TMDB ratings'), icon: 'star'},
@@ -181,8 +185,8 @@ const ratingsRows = (prefix, rowWhen) => {
 			action: (ctx) => ctx.actions.openRatingSources(prefix)
 		},
 		prefix !== 'mediaBar' && {kind: KIND.TOGGLE, key: key('tmdbEpisodeRatingsEnabled'), label: () => $L('Episode Ratings'), desc: () => $L('Show ratings on individual episodes'), icon: 'stars'},
-		{kind: KIND.TOGGLE, key: key('showRatingLabels'), label: () => $L('Rating Labels'), desc: () => $L('Show labels next to rating icons'), icon: 'label'},
-		{kind: KIND.TOGGLE, key: key('showRatingBadges'), label: () => $L('Rating Badges'), desc: () => $L('Show decorative badges behind ratings'), icon: 'style'},
+		{kind: KIND.TOGGLE, key: key('showRatingLabels'), label: () => $L('Rating Labels'), desc: () => $L('Show labels next to rating icons'), icon: 'label', when: labelsWhen},
+		{kind: KIND.TOGGLE, key: key('showRatingBadges'), label: () => $L('Rating Badges'), desc: () => $L('Show decorative badges behind ratings'), icon: 'style', when: badgesWhen},
 		{
 			kind: KIND.NAV,
 			id: key('resetRatings'),
@@ -194,7 +198,7 @@ const ratingsRows = (prefix, rowWhen) => {
 			action: (ctx) => ctx.actions.resetRatingsSettings(prefix)
 		}
 	].filter(Boolean);
-	return rowWhen ? rows.map((row) => ({...row, when: rowWhen})) : rows;
+	return rowWhen ? rows.map((row) => ({...row, when: row.when || rowWhen})) : rows;
 };
 
 // The focus id the row carries once it's drawn, which is what a search result focuses
@@ -241,6 +245,12 @@ const whenMediaPreview = (ctx) => mediaPreviewMode(ctx.settings) !== 'off';
 const themeLayoutRow = (...screens) => ({kind: KIND.TOGGLE, key: 'themeScreenLayouts', label: () => $L("Use the Theme's Layout"), desc: () => $L('The theme lays out this page its own way, in place of the style above'), icon: 'dashboard_customize_outlined', when: (ctx) => screens.some((screen) => activeHasTree(ctx.settings, screen))});
 // Aya, Bookshelf and Off draw no ratings, so their media bar has nothing for these to change.
 const whenMediaBarRatings = (ctx) => ['moonfin', 'makd', 'gallery', 'banner'].includes(drawnBarStyle(ctx.settings));
+// MakD and Banner draw their ratings without labels or badges, and Gallery without badges, so those
+// switches do nothing there.
+const whenMediaBarRatingLabels = (ctx) => ['moonfin', 'gallery'].indexOf(drawnBarStyle(ctx.settings)) >= 0;
+const whenMediaBarRatingBadges = (ctx) => drawnBarStyle(ctx.settings) === 'moonfin';
+// Banner and Bookshelf never play a trailer.
+const whenMediaBarTrailers = (ctx) => ['banner', 'bookshelf'].indexOf(drawnBarStyle(ctx.settings)) < 0;
 const whenScreensaverLibrary = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverBackdrop === 'library';
 const whenScreensaverComponent = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverComponent !== 'none';
 const whenScreensaverStatic = (ctx) => whenScreensaverComponent(ctx) && ctx.settings.screensaverMovement === 'staticCorner';
@@ -602,7 +612,8 @@ export const SETTINGS_SCHEMA = [
 						icon: 'tune_outlined',
 						action: (ctx) => ctx.actions.openExternalCustomRows(),
 						when: whenPlugin
-					}
+					},
+					{kind: KIND.OPTION, key: 'mediaTypeBadgeBehavior', label: () => $L('Media Type Badges'), desc: () => $L('Show MOVIE / SERIES labels on external home-row cards'), options: getMediaTypeBadgeOptions, fallback: () => $L('Always'), icon: 'info_outline', when: whenPlugin}
 				]
 			},
 			{
@@ -745,12 +756,12 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'mediaBarFollowedFirst', label: () => $L('Followed Series First'), desc: () => $L("Series you've started or marked as favorite come first."), icon: 'playlist_play', keywords: () => ['favorite', 'started', 'series', 'order'], when: (ctx) => ctx.settings.featuredContentType !== 'movies'},
 					{kind: KIND.SECTION, id: 'mediaBarBehavior', label: () => $L('Behavior')},
 					{kind: KIND.TOGGLE, key: 'autoAdvance', label: () => $L('Auto Advance'), desc: () => $L('Automatically advance to next slide'), icon: 'skip_next'},
-					{kind: KIND.SLIDER, key: 'autoAdvanceInterval', label: () => $L('Auto Advance Interval'), min: 2, max: 20, step: 1, format: seconds, icon: 'timer', when: (ctx) => ctx.settings.autoAdvance},
-					{kind: KIND.SECTION, id: 'trailers', label: () => $L('Trailers')},
-					{kind: KIND.TOGGLE, key: 'featuredTrailerPreview', label: () => $L('Trailer Preview'), desc: () => $L('Auto-play trailers in the media bar after 3 seconds'), icon: 'movie_outlined'},
-					{kind: KIND.TOGGLE, key: 'featuredTrailerMuted', label: () => $L('Mute Trailer Audio'), desc: () => $L('Mute trailer previews in the featured media bar'), icon: 'volume_up', when: (ctx) => ctx.settings.featuredTrailerPreview},
-					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down', when: (ctx) => ctx.settings.featuredTrailerPreview},
-					{kind: KIND.TOGGLE, key: 'mediaBarTrailerCaptions', label: () => $L('Trailer Captions'), desc: () => $L('Show captions on YouTube trailers'), icon: 'closed_caption_outlined'},
+					{kind: KIND.OPTION, key: 'autoAdvanceInterval', label: () => $L('Auto Advance Interval'), options: getAutoAdvanceIntervalOptions, fallback: () => $L('10 seconds'), icon: 'timer', when: (ctx) => ctx.settings.autoAdvance},
+					{kind: KIND.SECTION, id: 'trailers', label: () => $L('Trailers'), when: whenMediaBarTrailers},
+					{kind: KIND.TOGGLE, key: 'featuredTrailerPreview', label: () => $L('Trailer Preview'), desc: () => $L('Auto-play trailers in the media bar after 3 seconds'), icon: 'movie_outlined', when: whenMediaBarTrailers},
+					{kind: KIND.TOGGLE, key: 'featuredTrailerMuted', label: () => $L('Mute Trailer Audio'), desc: () => $L('Mute trailer previews in the featured media bar'), icon: 'volume_up', when: (ctx) => whenMediaBarTrailers(ctx) && ctx.settings.featuredTrailerPreview},
+					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down', when: (ctx) => whenMediaBarTrailers(ctx) && ctx.settings.featuredTrailerPreview},
+					{kind: KIND.TOGGLE, key: 'mediaBarTrailerCaptions', label: () => $L('Trailer Captions'), desc: () => $L('Show captions on YouTube trailers'), icon: 'closed_caption_outlined', when: whenMediaBarTrailers},
 					...ratingsRows('mediaBar', whenMediaBarRatings)
 				]
 			},
@@ -864,6 +875,7 @@ export const SETTINGS_SCHEMA = [
 						icon: 'more_horiz'
 					},
 					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down'},
+					{kind: KIND.TOGGLE, key: 'mediaBarTrailerCaptions', label: () => $L('Trailer Captions'), desc: () => $L('Show captions on YouTube trailers'), icon: 'closed_caption_outlined'},
 					{kind: KIND.SECTION, id: 'mediaDetailsAndSpoilers', label: () => $L('Media Details and Spoilers')},
 					{kind: KIND.NAV, id: 'detailMetadata', label: () => $L('Metadata Row'), desc: () => $L('Choose and reorder what metadata the details screen shows'), icon: 'view_headline_outlined', action: (ctx) => ctx.actions.openDetailMetadata()},
 					{kind: KIND.NAV, id: 'detailSections', label: () => $L('Sections'), desc: () => $L('Choose which parts of the Details screen to show'), icon: 'dashboard_customize_outlined', keywords: () => ['sections', 'hide', 'logo', 'tagline', 'cast', 'crew', 'studios', 'chapters', 'extras', 'collections', 'similar', 'more like this', 'episodes', 'media info', 'seerr', 'recommendations', 'biography'], action: (ctx) => ctx.actions.openDetailSections()},

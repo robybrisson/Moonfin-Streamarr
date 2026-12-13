@@ -8,8 +8,7 @@ import { router } from '../app/router.js'
 import { toCard } from '../ui/models.js'
 import { getActiveParentalFilter } from '../services/parentalControls'
 import { withoutBlockedOrUnrated } from '../utils/parentalFilter'
-import { filterDiscoverItems } from '../pages/Seerr/seerrModels'
-import { normalizeMediaItem } from '../utils/seerrHomeRows'
+import { filterSeerrItems, normalizeMediaItem } from '../utils/seerrHomeRows'
 
 // Library store fields; spread into Library's store.
 export const LIBRARY_DISCOVER_STATE = { discoverOpen: false }
@@ -28,7 +27,7 @@ const tmdbIdOf = (item) => {
 // filter blocks. Normalized the way the Home rows do it, so the cards open the same details page.
 export const discoverCardsOf = (items, owned) => {
   const held = new Set((owned || []).map((item) => `${item.Type}:${tmdbIdOf(item)}`))
-  const cards = filterDiscoverItems(items || [])
+  const cards = filterSeerrItems(items || [])
     .map(normalizeMediaItem)
     .filter((card) => !held.has(`${card.Type}:${card._seerrRaw?.mediaId}`))
   return withoutBlockedOrUnrated(cards, getActiveParentalFilter())

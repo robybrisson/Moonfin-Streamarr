@@ -42,6 +42,17 @@ export const withWhiteLogos = async (items) => {
   })
 }
 
+// A Seerr row's cards with the fork's changes: Indiearr titles merged into the series rows (the
+// YouTube tile on Networks) and white logos on Networks/Studios.
+export const withForkSeerrItems = async (cfg, items) => {
+  let merged = await withIndieMerged(cfg, items).catch(() => items)
+  if (cfg.type === 'studio' || cfg.type === 'network') merged = await withWhiteLogos(merged).catch(() => merged)
+  return merged
+}
+
+// Whether a row holds Indiearr cards (or the YouTube tile).
+export const hasIndieItems = (items) => (items || []).some((it) => it && (it._indiearr || it._indieNetwork))
+
 // Not called in Kids mode.
 export const addDiscoveryRows = (sections) => {
   // Streamarr fork: Home is Seerr's Discover view under the in-progress rows.

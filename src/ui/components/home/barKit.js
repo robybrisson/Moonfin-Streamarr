@@ -14,6 +14,9 @@ export const serverOf = (item) => (item && item._serverUrl) || getServerUrl()
 // List titles that aren't in the library open in Seerr and have nothing to play or favorite.
 export const isExternalItem = (item) => Boolean(item && (item._seerr || item._external) && !item._resolvedFromExternal)
 
+// A score of 0 or less, or past the top of its scale, means the source has no score for the title.
+export const inScale = (score, max) => (score > 0 && score <= max ? score : null)
+
 // What a slide's details line shows: the year, the rating, the runtime and its first genres, in that
 // order whatever the details Metadata Row says.
 export const metaParts = (it) => {
@@ -34,6 +37,15 @@ export const OVERVIEW_SHADOW = { color: '#000000e6', x: 1, y: 1, blur: 6 }
 
 export const backdropOf = (item, opts) => (item ? getFeaturedBackdropUrl(serverOf(item), item, opts) || '' : '')
 
+// The art a theme's tree bar shows: the backdrop, or the thumb or banner it asks for, falling back to
+// the backdrop and then the thumb. A list title has only its backdrop.
+export const artOf = (item, opts, image) => {
+  const own = (type) => (item && !item._external && (item.ImageTags || {})[type] ? imageOf(item, type, opts) : '')
+  const backdrop = backdropOf(item, opts)
+  if (image === 'thumb') return own('Thumb') || backdrop
+  return (image === 'banner' && own('Banner')) || backdrop || own('Thumb')
+}
+
 // featured.js gives a list title its LogoUrl, and a library item falls back to the server's logo.
 export const logoOf = (item) => (item ? item.LogoUrl || getLogoUrl(serverOf(item), item, { maxWidth: 800, quality: 90 }) || '' : '')
 
@@ -49,13 +61,14 @@ export const frostOf = (item) => {
   return /\/Items\/[^/]+\/Images\/Backdrop/.test(url) ? url + '&blur=3' : url
 }
 
-// The carousel only turns while the bar has focus and nothing holds it. A press restarts the countdown.
+// The carousel only turns while the bar has focus and nothing holds it, and it skips its turns while
+// the slide's trailer is on its way. A press restarts the countdown.
 export const restartCarousel = (bar, step) => {
   stopCarousel(bar)
   const ms = carouselIntervalMs(settings.get('autoAdvance'), settings.get('autoAdvanceInterval'), settings.get('carouselSpeed'))
   if (!bar._focused || shell.saver || ms <= 0 || (bar.items || []).length < 2 || bar.trailerHolding) return
   bar._timer = bar.$setInterval(() => {
-    if (onScreen(bar) && !shell.saver) step()
+    if (onScreen(bar) && !shell.saver && !bar.trailerPreparing) step()
   }, ms)
 }
 
@@ -68,17 +81,24 @@ const releaseCache = typeof WeakMap === 'function' ? new WeakMap() : null
 
 const NO_RELEASE = { kind: '', season: '', episode: '', first: '', count: '', unstarted: false, tagline: '' }
 
-// A bar keeps its release labels off its reactive state, and relVer says when they changed.
-export const loadReleases = (bar) => {
+// A bar keeps its release labels off its reactive state, and relVer says when they changed. With
+// `keep` the labels up now stay until the new ones land.
+export const loadReleases = (bar, keep) => {
   const n = (bar._relLoad = (bar._relLoad || 0) + 1)
-  bar._releases = {}
-  bar.relVer++
+  if (!keep) {
+    bar._releases = {}
+    bar.relVer++
+  }
   releasesFor(bar.items).then((r) => {
     if (n !== bar._relLoad) return
     bar._releases = r || {}
     bar.relVer++
   })
 }
+
+// The settings that change the labels but not the slides. The day windows and Hide Watched change the
+// slides too, so they reach a bar with a new set.
+export const labelSettingsKey = (s) => [!!s.mediaBarNewReleaseBanner, s.mediaBarNewReleaseKinds, s.mediaBarNewMovieDetail !== false].join('|')
 
 // One slide's label as plain fields for NewReleaseLabel.
 export const releaseOf = (bar, id) => {

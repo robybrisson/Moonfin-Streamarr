@@ -198,6 +198,11 @@ export const raceLines = (race) => {
 	let head = $L('Leading streams')
 	if (race.phase === 'racing') head += ` · ${elapsed}s`
 	const lines = [head]
+	// The buffer the leading stream has so far, against what starting needs.
+	const buf = race.buffer
+	if (buf && typeof buf === 'object') {
+		lines.push(`${$L('Buffered {done} of {need} needed to start').replace('{done}', formatSize(Number(buf.downloaded) || 0) || '0 MB').replace('{need}', formatSize(Number(buf.need) || 0))} · ${$L('leading stream')}`)
+	}
 	candidates.forEach((c) => {
 		let name = [c.resolution, c.group].filter(Boolean).join(' ') || $L('stream')
 		if (c.leading === true) name = `★ ${name}`
@@ -214,6 +219,25 @@ export const raceLines = (race) => {
 	const tail = [others > 0 ? `${others} ${$L('more trying')}` : '', found > 0 ? `${found} ${$L('found')}` : ''].filter(Boolean).join(' · ')
 	if (tail) lines.push(tail)
 	return lines
+}
+
+// How full the start buffer is, 0 to 1, for the bar: the leading stream's while racing, then
+// the picked one's. null when nothing is known yet.
+export const bufferFraction = (live, fallbackNeedBytes = 50 * 1024 * 1024) => {
+	if (!live) return null
+	const race = live.race
+	let need
+	let got
+	if (race && typeof race === 'object' && race.phase !== 'picked') {
+		if (!race.buffer) return null
+		need = Number(race.buffer.need) || 0
+		got = Number(race.buffer.downloaded) || 0
+	} else {
+		need = live.buffer_target != null ? Number(live.buffer_target) : fallbackNeedBytes
+		got = live.buffer_left != null ? need - Number(live.buffer_left) : Number(live.downloaded) || 0
+	}
+	if (!(need > 0)) return null
+	return Math.max(0, Math.min(1, got / need))
 }
 
 export const bufferLines = (live, fallbackNeedBytes = 50 * 1024 * 1024) => {

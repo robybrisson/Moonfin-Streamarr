@@ -101,6 +101,7 @@ export default function StreamarrSheets(props) {
     g.focus = 'cancel'
     g.status = $L('Testing streams to find one that starts soon and keeps playing…')
     g.progress = ''
+    g.bar = null
     render()
     const result = await streamarrApi.playAndWait({
       imdb: imdbId, tvdbId, season: isTv() ? g.season : undefined, episode: isTv() ? g.episode : undefined, title, tmdbId,
@@ -112,10 +113,12 @@ export default function StreamarrSheets(props) {
         const r = st && st.race
         if (r && r.phase !== 'picked') {
           g.progress = streamarrApi.raceLines(r).join('\n')
+          g.bar = streamarrApi.bufferFraction({ race: r })
         } else {
           if (r && r.winner) g.status = $L('Found one. Buffering {name}…').replace('{name}', r.winner)
           const lines = streamarrApi.bufferLines((st && st.live) || null)
           g.progress = [lines.connected, lines.buffer].filter(Boolean).join('\n')
+          g.bar = streamarrApi.bufferFraction((st && st.live) || null)
         }
         render()
       },
@@ -141,6 +144,7 @@ export default function StreamarrSheets(props) {
     g.state = 'loading'
     g.focus = 'cancel'
     g.progress = ''
+    g.bar = null
     g.status = ''
     render()
     const found = await streamarrApi.streams({ imdb: imdbId, season: isTv() ? ep.season : undefined, episode: isTv() ? ep.episode : undefined, title, movie: !isTv(), tmdbId }).catch(() => null)
@@ -180,6 +184,7 @@ export default function StreamarrSheets(props) {
     // has buffered enough, showing live stats, so a slow torrent no longer hits the request
     // timeout. Cancel (the sheet closing or moving on) stops the wait.
     g.progress = ''
+    g.bar = null
     const result = await streamarrApi.playAndWait({
       imdb: imdbId, tvdbId, season: isTv() ? g.season : undefined, episode: isTv() ? g.episode : undefined, title, tmdbId,
       infoHash: stream && (stream.infoHash || stream.info_hash),
@@ -191,6 +196,7 @@ export default function StreamarrSheets(props) {
         // Two lines: who's connected and the speed, then the buffer still to go.
         const lines = streamarrApi.bufferLines((st && st.live) || null)
         g.progress = [lines.connected, lines.buffer].filter(Boolean).join('\n')
+        g.bar = streamarrApi.bufferFraction((st && st.live) || null)
         render()
       },
     }).catch(() => null)
@@ -273,7 +279,7 @@ export default function StreamarrSheets(props) {
       b = scrolled((scroll) =>
         streamDialog({
           t, focusId, scroll, clipBody: true,
-          s: { title: title || $L('Streamarr'), state: g.state, episodeLabel, streams: g.streams, canPlayBest: g.bestIndex >= 0, progress: g.progress || '', status: g.status || '', racing: !!g.racing, reason: g.reason || '' },
+          s: { title: title || $L('Streamarr'), state: g.state, episodeLabel, streams: g.streams, canPlayBest: g.bestIndex >= 0, progress: g.progress || '', bar: g.bar == null ? null : g.bar, status: g.status || '', racing: !!g.racing, reason: g.reason || '' },
         }),
       )
     }

@@ -8,7 +8,7 @@ import {ratingKey} from '../../utils/ratingSources.js';
 import {effectivePersonalRatingIntervals, fractionalRatings, normalizeRatingStyle} from '../../utils/personalRating.js';
 import {retrySubtitleFont, subtitleFontFailed} from '../../services/subtitleFonts.js';
 import {toggleHideWatched} from '../../utils/hideWatchedRecentRows.js';
-import {baseUrl as streamarrBaseUrl, configuredBaseUrl as configuredStreamarrUrl} from '../../services/streamarrApi.js';
+import {streamarrSettingsCategories} from '../../streamarr/settingsCategories.js'; // streamarr-fork
 import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
 import {smoothScrollingFor} from '../../utils/perfTier.js';
 import {notificationChoicesKept} from '../../services/notificationPrefs.js';
@@ -130,14 +130,6 @@ import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyle
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
 import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
 import {activeHasTree, detailSettingsStyle, drawnBarStyle} from '../../state/themeTrees.js';
-
-// The Streamarr address in use: the typed one, or "Auto: <derived>" from the Jellyfin host.
-const streamarrInUse = (typedValue) => {
-	const typed = configuredStreamarrUrl(typedValue);
-	if (typed) return typed;
-	const auto = streamarrBaseUrl();
-	return auto ? $L('Auto: {url}').replace('{url}', auto) : $L('Auto (Jellyfin host, port 8902)');
-};
 
 // Every settings screen as data. Settings.jsx draws it and the search index reads it, so a
 // row only has to be written once.
@@ -946,7 +938,7 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'screensaverGeneral', label: () => $L('General Settings')},
 					{kind: KIND.TOGGLE, key: 'screensaverEnabled', label: () => $L('In-App Screensaver'), desc: () => $L('Enable the built-in screensaver'), icon: 'wallpaper'},
-					{kind: KIND.OPTION, key: 'screensaverTimeout', label: () => $L('Timeout'), options: getScreensaverTimeoutOptions, fallback: () => $L('10 minutes'), icon: 'timer', when: whenScreensaver},
+					{kind: KIND.OPTION, key: 'screensaverTimeout', label: () => $L('Timeout'), options: getScreensaverTimeoutOptions, fallback: () => $L('10 minutes'), icon: 'timer', when: whenScreensaver}, // streamarr-fork: was 90 seconds
 					{kind: KIND.OPTION, key: 'screensaverDimmingLevel', label: () => $L('Dimming Level'), options: getScreensaverDimmingOptions, fallback: '50%', icon: 'brightness_6', when: whenScreensaver},
 					{kind: KIND.TOGGLE, key: 'screensaverDuringAudio', label: () => $L('Show During Music and Audiobooks'), desc: () => $L("Let the screensaver start while audio plays, so cover art doesn't sit on screen for hours."), icon: 'music_note', when: whenScreensaver},
 					{kind: KIND.OPTION, key: 'sleepAfterIdle', label: () => $L('Let TV Sleep After'), desc: () => $L("Close Moonfin after this long without a button press so your TV's own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point."), options: getSleepAfterIdleOptions, fallback: () => $L('Off'), icon: 'bedtime', when: (ctx) => !inBrowserElement(ctx)},
@@ -1342,33 +1334,8 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.INFO, id: 'seerrVariant', label: () => $L('Detected Variant'), value: (ctx) => $L('{seerrLabel} (Seerr v3+)').replace('{seerrLabel}', ctx.seerrLabel), when: (ctx) => ctx.isSeerr, icon: 'info_outline'}
 				]
 			},
-			{
-				id: 'streamarr',
-				clean: true,
-				icon: 'play_circle_outline',
-				label: () => $L('Streamarr'),
-				description: () => $L('Stream playback from Streamarr'),
-				keywords: () => [$L('Streamarr'), $L('Stream'), $L('Torrent')],
-				rows: [
-					// The URL field itself lives in CUSTOM.streamarrPanel (screens/account.js),
-					// an inputBlock with purpose 'url' saving to settings.streamarrBaseUrl,
-					// mirroring CUSTOM.moonbaseAddress.
-					{kind: KIND.CUSTOM, render: 'streamarrPanel'},
-					{kind: KIND.INFO, id: 'streamarrBaseUrl', label: () => $L('Streamarr URL'), value: (ctx) => streamarrInUse(ctx.settings.streamarrBaseUrl), icon: 'link'}
-				]
-			},
-			{
-				id: 'indiearr',
-				clean: true,
-				icon: 'play_circle_outline',
-				label: () => $L('Indiearr'),
-				description: () => $L('Indie series merged into Discover'),
-				keywords: () => [$L('Indiearr'), $L('Indie'), $L('YouTube')],
-				rows: [
-					{kind: KIND.CUSTOM, render: 'indiearrPanel'},
-					{kind: KIND.INFO, id: 'indiearrBaseUrl', label: () => $L('Indiearr URL'), value: (ctx) => ctx.settings.indiearrBaseUrl || $L('Auto (Jellyfin host, port 8904)'), icon: 'link'}
-				]
-			},
+			// streamarr-fork: Streamarr and Indiearr settings screens
+			...streamarrSettingsCategories(KIND),
 			{
 				id: 'calendar',
 				clean: true,

@@ -13,8 +13,7 @@ import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import * as seerrApi from '../../services/seerrApi.js'
-import * as indiearrApi from '../../services/indiearrApi.js'
-import { sortIndieCandidates } from '../../utils/indieMerge.js'
+import { INDIE_TOOLS, INDIE_FILTERS, fetchIndieMatches } from '../../streamarr/browseIndie.js' // streamarr-fork
 import { POSTER_SIZE_OPTIONS, seerrPosterSize } from '../../utils/gridChrome.js'
 import {
   buildSeerrDiscoverParams, getSeerrSortOptions, getSeerrTvStatusOptions, getSeerrMinRatingOptions, getSeerrMinVoteOptions,
@@ -44,30 +43,6 @@ const STATUS_FILTERS = [
   { key: 'requested', label: () => $L('Requested') },
 ]
 const TOOLS = ['home', 'sort', 'settings']
-// Streamarr fork: the YouTube Networks tile opens this same grid (kind 'indie') on Indiearr's
-// ranked catalogue, so YouTube looks like every other network. Indiearr has no Seerr sort or
-// filters, so it drops the Sort & Filter tool, and its chips say what Add to library did.
-const INDIE_TOOLS = ['home', 'settings']
-const INDIE_FILTERS = [
-  { key: 'all', label: () => $L('All') },
-  { key: 'available', label: () => $L('In Library') },
-  { key: 'notadded', label: () => $L('Not added') },
-]
-// A candidate as a Seerr-shaped entry: followed reads as available, so the card and the focused
-// line show the same status pill a library title gets.
-const indieEntry = (c) => ({
-  id: c.id,
-  name: c.title || '',
-  firstAirDate: c.year ? `${c.year}-01-01` : '',
-  voteAverage: 0,
-  mediaType: 'tv',
-  mediaInfo: c.followed ? { status: MEDIA_STATUS.AVAILABLE } : null,
-  indiePoster: c.poster || '',
-  indieLine: [c.year ? String(c.year) : '', c.episode_count ? `${c.episode_count} ${$L('episodes')}` : '', c.followed ? $L('In Library') : '']
-    .filter(Boolean)
-    .join('  '),
-  candidate: c,
-})
 // The grid's window, from 24px under the header to the footer.
 const GRID_H = 684
 const FILTER_KEYS = ['sortBy', 'statusFilter', 'letter', 'genreIds', 'tvStatuses', 'language', 'minRating', 'minVotes', 'runtime', 'released']
@@ -131,6 +106,7 @@ export default function Browse(props) {
     // The focused title's line, kept after a reload.
     entry: null,
   })
+  // streamarr-fork: indieTotal
   const my = { indieTotal: 0, gen: 0, page: 1, totalPages: 1, loadingMore: false, missed: false, cooldown: false, optionsRequested: false, saved: null, key: '', alive: true }
   const titleFont = uiFont()
   const lineFont = uiFont('medium')
@@ -144,6 +120,7 @@ export default function Browse(props) {
   onCleanup(() => (my.alive = false))
 
   const t = () => theme()
+  // streamarr-fork: the YouTube tile's Indiearr grid (kind 'indie') drops Sort & Filter and has its own chips.
   const indie = () => props.kind === 'indie'
   const toolIds = () => (indie() ? INDIE_TOOLS : TOOLS)
   const statusFilters = () => (indie() ? INDIE_FILTERS : STATUS_FILTERS)
@@ -159,14 +136,14 @@ export default function Browse(props) {
   })
   // The toolbar in focus order: Home, Sort & Filter and Seerr Settings, then the status chips.
   const tools = createMemo(() => {
-    const ids = toolIds()
+    const ids = toolIds() // streamarr-fork
     const out = ids.map((id, i) => ({ id, kind: 'tool', icon: id, x: 100 + i * 77, cx: 135 + i * 77, i }))
     let x = 100 + ids.length * 77 + 20
     statusFilters().forEach((option, n) => {
       const on = st.statusFilter === option.key
       const label = option.label()
       const w = Math.round(textWidth(label, 20, on ? 'bold' : 'regular') + 34)
-      out.push({ id: option.key, kind: 'chip', label, on, x, w, cx: x + w / 2, i: n + ids.length })
+      out.push({ id: option.key, kind: 'chip', label, on, x, w, cx: x + w / 2, i: n + ids.length }) // streamarr-fork
       x += w + 10
     })
     return out
@@ -194,13 +171,14 @@ export default function Browse(props) {
     if (was && was.i === i && was.m === m) return was.card
     const card = {
       ...posterModel(entry, i, { subtitle: '', artW: m.artWidth, mediaType: st.mt }),
+      // streamarr-fork: indieLine / indiePoster for Indiearr entries
       subParts: subtitleRuns(entry.indieLine != null ? entry.indieLine : cardSubtitle(entry)),
       initial: '',
       placeholderIcon: 'movie',
       x: (i % m.columns) * m.pitchX + m.inset,
       y: Math.floor(i / m.columns) * m.pitchY + m.headroom,
     }
-    if (entry.indiePoster != null) card.image = entry.indiePoster
+    if (entry.indiePoster != null) card.image = entry.indiePoster // streamarr-fork
     built.set(entry, { i, m, card })
     return card
   }
@@ -262,12 +240,13 @@ export default function Browse(props) {
     return { title: name, titleFont: fontFor(name, 'bold'), texts, star, badge }
   })
   const statusFooter = () => {
-    const option = statusFilters().find((o) => o.key === st.statusFilter)
+    const option = statusFilters().find((o) => o.key === st.statusFilter) // streamarr-fork
     return option ? option.label() : $L('All')
   }
   const countFooter = () => $L('{count} Items').replace('{count}', st.items.length)
   const empty = () => {
     if (st.loading || st.items.length) return ''
+    // streamarr-fork
     if (indie()) return my.indieTotal ? $L('No results') : $L('Indiearr unavailable')
     return st.enabled ? $L('No results') : $L('Seerr is not configured')
   }
@@ -340,17 +319,8 @@ export default function Browse(props) {
     })
     writeBrowseState(my.key, state)
   }
-  const fetchIndie = async () => {
-    const candidates = sortIndieCandidates(await indiearrApi.discover(200).catch(() => []), true)
-    my.indieTotal = candidates.length
-    const matches = candidates.map(indieEntry).filter((entry) => {
-      if (st.statusFilter === 'notadded') return !entry.mediaInfo && matchesBrowseFilters(entry, 'all', st.letter)
-      return matchesBrowseFilters(entry, st.statusFilter, st.letter)
-    })
-    return { matches, totalPages: 1 }
-  }
   const fetchMatches = async (page) => {
-    if (indie()) return fetchIndie()
+    if (indie()) return fetchIndieMatches(st, my) // streamarr-fork
     const params = {
       page,
       sortBy: st.sortBy,
@@ -575,6 +545,7 @@ export default function Browse(props) {
     const entry = st.items[i]
     if (!entry) return
     writeBrowseState(my.key, { focusedId: entry.id, pagesLoaded: my.page })
+    // streamarr-fork: an Indiearr entry opens its own page
     if (entry.candidate) return router.to(`/indie/item/${encodeURIComponent(entry.id)}`, { candidate: entry.candidate })
     // Only the id and type go along, so the title opens on its Seerr page.
     openSeerrItem(router, { id: entry.id, mediaType: entry.media_type || entry.mediaType || (entry.title ? 'movie' : 'tv') })
@@ -597,7 +568,7 @@ export default function Browse(props) {
       }
     })
     focusZone()
-    // Indiearr's catalogue needs no Seerr.
+    // streamarr-fork: Indiearr's catalogue needs no Seerr.
     if (indie()) return reload(true)
     const seerr = await checkSeerr()
     if (!my.alive) return
@@ -737,6 +708,7 @@ export default function Browse(props) {
       </view>
 
       <view>
+        {/* streamarr-fork: toolIds() length, readable icon/letter/footer contrast */}
         <For each={tools().slice(0, toolIds().length)}>
           {(tool) => {
             const focused = () => toolFocus() === tool.i
@@ -836,6 +808,7 @@ export default function Browse(props) {
         {empty()}
       </text>
 
+      {/* streamarr-fork: footer contrast */}
       <text x={100} y={1051.5} fontFamily={footFont} fontSize={18} color={t().ob(0.55)}>
         {statusFooter()}
       </text>

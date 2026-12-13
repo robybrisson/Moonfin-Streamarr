@@ -61,15 +61,15 @@ export const shapeTileRow = (row, look, s) => {
 // above and below its cards, a Modern game row's description, and 30px under the row.
 export const tileRowBox = (row, s, top = 0) => {
   const titleY = top
-  const scrollerY = top + LINE + 16
-  const cardsY = scrollerY + 14
+  const scrollerY = top + LINE + 16 // streamarr-fork
+  const cardsY = scrollerY + 14 // streamarr-fork
   const cards = row.cards || []
   const tallest = row.isGameRow
     ? cards.reduce((h, c) => Math.max(h, c.h + GAME_MARGIN * 2), 0)
     : row.type === 'logo' ? LOGO.h : TILE.h
-  // Bottom room for the 1.05 focus scale + border so tiles/text never clip.
-  const laneH = 14 + tallest + 26
+  // streamarr-fork: bottom room for the 1.05 focus scale + border so tiles/text never clip.
+  const laneH = 14 + tallest + 26 // streamarr-fork
   const descY = scrollerY + laneH
-  const h = descY + (showsGameDescription(row, s) ? GAME_DESCRIPTION_H : 0) + 18
+  const h = descY + (showsGameDescription(row, s) ? GAME_DESCRIPTION_H : 0) + 18 // streamarr-fork
   return { titleY, subtitleY: 0, scrollerY, cardsY, laneH, panelY: 0, descY, h, top, tiles: true }
 }

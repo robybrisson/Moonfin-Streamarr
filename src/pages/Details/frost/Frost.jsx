@@ -480,7 +480,7 @@ export default function Frost(props) {
     }
   }
   const tabLabel = (name) => {
-    if (name === 'seerr') return $L('About')
+    if (name === 'seerr') return $L('About') // streamarr-fork
     if (name === 'items') return collectionLabel(m.titleGroups)
     return TABS[name].label()
   }

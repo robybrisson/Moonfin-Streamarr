@@ -640,7 +640,7 @@ export default function Layout(props) {
             onSeasonShown={p.pickSeason}
             onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
             onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}
-            onSeasonLong={(n, sel) => p.onSeasonLong && p.onSeasonLong(n, sel)}
+            onSeasonLong={(n, sel) => p.onSeasonLong && p.onSeasonLong(n, sel)} // streamarr-fork
             onEpisodesResize={() => layout()}
           />
         </Cut>

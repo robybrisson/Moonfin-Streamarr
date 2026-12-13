@@ -78,7 +78,7 @@ export const buildSeerrDetailItem = (details, mediaType, region = 'US') => {
 		Status: isTv ? (details.status === 'Returning Series' ? 'Continuing' : details.status) : null,
 		ProviderIds: {Tmdb: String(details.id)},
 		_externalPosterUrl: details.posterPath ? seerrApi.getImageUrl(details.posterPath, 'w500') : null,
-		_externalBackdropUrl: details.backdropPath ? seerrApi.getImageUrl(details.backdropPath, 'w1280') : details.posterPath ? seerrApi.getImageUrl(details.posterPath, 'w780') : null,
+		_externalBackdropUrl: details.backdropPath ? seerrApi.getImageUrl(details.backdropPath, 'w1280') : details.posterPath ? seerrApi.getImageUrl(details.posterPath, 'w780') : null, // streamarr-fork
 		// Nothing here is in the library, so there's no playback state and nothing to play.
 		UserData: {},
 		MediaSources: []

@@ -12,7 +12,6 @@ import { mergeHomeRows } from '../utils/homeLayout.js'
 import { isExternalRowAvailable, isRowEnabledBySetting } from '../utils/homeRowGates.js'
 import { isKidsMode, kidsModeRows, mergesContinueWatchingNextUp } from '../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../utils/liveTvLibrary.js'
-import { isStreamarrLibrary } from '../utils/streamarrLibrary.js'
 import { isGameLibrary, refreshGameLibraries, resolveGameLibraryId } from '../utils/gameLibrary.js'
 import { gameHeadline } from '../utils/gameArt.js'
 import * as gamesApi from '../services/gamesApi.js'
@@ -37,8 +36,7 @@ import { setTmdbThumbsAvailable } from '../utils/tmdbThumb.js'
 import { resolveDeviceCountry } from '../utils/deviceCountry.js'
 import { withoutBlockedOrUnrated } from '../utils/parentalFilter.js'
 import { checkSeerr } from './seerr.js'
-import * as indiearrApi from '../services/indiearrApi.js'
-import { mergeIndieIntoRow, youtubeNetworkItem } from '../utils/indieMerge.js'
+import { addDiscoveryRows, homeLibraries, withIndieMerged, withWhiteLogos } from '../streamarr/homeRowsFork.js' // streamarr-fork
 import * as settings from './settings.js'
 import { getStore } from './store.js'
 import { readLibrariesFromAllServers } from '../services/connectionPool.js'
@@ -52,7 +50,7 @@ const ROW_LIMIT = 20
 const CALENDAR_IDS = ['radarr_calendar', 'sonarr_calendar']
 const RESUME_LIMIT = 12
 const NEXT_UP_LIMIT = 24
-const LATEST_LIMIT = 20
+const LATEST_LIMIT = 20 // streamarr-fork: was 16
 const PICKED_ROW_LIMIT = 40
 const EXCLUDED_COLLECTION_TYPES = ['boxsets', 'books', 'musicvideos', 'homevideos', 'photos']
 
@@ -73,7 +71,7 @@ const ROW_SETTINGS = [
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows', 'displayAudioRows',
   'hideWatchedInRecentRows', 'mergeRecentRowsByType', 'recentlyReleasedSeriesType', 'nextUpMaxDays',
   'hiddenContinueWatchingItems', 'hiddenNextUpSeries',
-  'indiearrBaseUrl',
+  'indiearrBaseUrl', // streamarr-fork
   'favoritesRowSortBy', 'favoritesRowSortOrder', 'collectionsRowSortBy', 'collectionsRowSortOrder', 'collectionsRowShowEpisodes',
   'genresRowSortBy', 'genresRowSortOrder', 'genresRowItemFilter', 'playlistsRowSortBy', 'playlistsRowSortOrder',
   'playlistsRowShowEpisodes', 'audioRowsSortBy', 'audioRowsSortOrder', 'imdbRowsSortBy', 'imdbRowsSortOrder',
@@ -594,48 +592,18 @@ const seerrSignedIn = async (ctx) => {
   return seerr && seerr.enabled && seerr.authenticated ? seerr : null
 }
 
-// Indiearr candidates merge into the series Discover rows by metadata (no
-// separate section); the Networks row gains the YouTube tile. Indiearr
-// absent or unhealthy leaves every row exactly as Seerr made it.
-const INDIE_MERGE_ROWS = { trending: null, newTv: null, popularTv: null, upcomingTv: null }
-const withIndieMerged = async (cfg, items) => {
-  if (cfg.id === 'networks') {
-    return (await indiearrApi.health().catch(() => false)) ? [youtubeNetworkItem()].concat(items) : items
-  }
-  if (!(cfg.id in INDIE_MERGE_ROWS)) return items
-  const candidates = await indiearrApi.discover().catch(() => [])
-  if (!candidates.length) return items
-  return mergeIndieIntoRow(items, candidates, { limit: ROW_LIMIT, genres: INDIE_MERGE_ROWS[cfg.id] })
-}
-
-// Networks/Studios logos monochrome like Roku: Moonbase serves white versions
-// of dark TMDB logos; Seerr's are colored/dark and wash out on dark tiles.
-let studioLogosPromise = null
-const withWhiteLogos = async (items) => {
-  if (!api.getStudioLogos) return items
-  studioLogosPromise = studioLogosPromise || api.getStudioLogos().catch(() => null)
-  const logoList = await studioLogosPromise
-  if (!logoList || !logoList.success || !Array.isArray(logoList.companies)) return items
-  const { byName, byNormalizedName } = studioLogoIndex(logoList.companies, getServerUrl(), getApiKey())
-  const norm = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '')
-  return items.map((it) => {
-    if (it._indieNetwork) return it
-    const logo = byName.get(String(it.Name || '').trim().toLowerCase()) || byNormalizedName.get(norm(it.Name))
-    return logo ? { ...it, _externalLogoUrl: logo } : it
-  })
-}
-
 const loadSeerr = async (ctx, section) => {
   const seerr = await seerrSignedIn(ctx)
   const cfg = seerr && getSeerrHomeRowConfigs().find((c) => c.id === SEERR_SECTION_TO_CONFIG[section.id])
   if (!cfg) return []
   const items = await fetchSeerrHomeRow(cfg.id, { userId: seerr.user && seerr.user.seerrUserId })
   const sorted = cfg.type === 'shortcut' ? items : sortExternalItems(items, ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder)
+  // streamarr-fork: Indiearr titles merged in, white Networks/Studios logos
   let merged = await withIndieMerged(cfg, sorted).catch(() => sorted)
   if (cfg.type === 'studio' || cfg.type === 'network') merged = await withWhiteLogos(merged).catch(() => merged)
   const tiles = cfg.type === 'genre' || cfg.type === 'studio' || cfg.type === 'network' || cfg.type === 'shortcut'
   const type = cfg.cardType === 'portrait' ? 'poster' : cfg.cardType === 'logo' ? 'logo' : 'landscape'
-  return [row(section.id, cfg.title, merged, type, { isSeerrRow: true, isTileRow: tiles })]
+  return [row(section.id, cfg.title, merged, type, { isSeerrRow: true, isTileRow: tiles })] // streamarr-fork
 }
 
 // MDBList's Watching Now chart. Owned titles become library items so they open and play without Seerr.
@@ -750,36 +718,15 @@ export const planHomeRows = (libraries, tried = null) => {
   const custom = !isKidsMode(s) && s.useMoonfinPlugin ? s.customHomeRows || [] : []
   custom.filter((r) => r && r.enabled).forEach((r) => sections.push({ id: `external-${r.id}`, custom: r }))
 
-  // Streamarr fork: Home is Seerr's Discover view under the in-progress rows.
-  // The discovery rows are not user-configurable rows. They sit after the
-  // in-progress/unwatched rows (Continue Watching, Next Up, Recently Added)
-  // and before the rest, so a finished title never sits above them (row
-  // ordering rule). Upcoming sits last because it can't be watched yet. A row
-  // the layout already enables is not added twice. There is no My Library row:
-  // Roby reaches his libraries from the left nav.
-  if (!isKidsMode(s)) {
-    const inProgress = ['resume', 'nextup', 'continue-nextup', 'latest-media', 'recently-released']
-    let at = 0
-    sections.forEach((section, i) => {
-      if (inProgress.indexOf(section.id) >= 0) at = i + 1
-    })
-    const discovery = ['seerr_trending', 'seerr_new_movies', 'seerr_new_series', 'seerr_popular_movies', 'seerr_popular_series', 'seerr_movie_genres', 'seerr_series_genres', 'seerr_networks', 'seerr_studios', 'seerr_upcoming_movies', 'seerr_upcoming_series']
-    const added = discovery.filter((id) => !sections.some((section) => section.id === id)).map((id) => ({ id }))
-    sections.splice(at, 0, ...added)
-  }
+  if (!isKidsMode(s)) addDiscoveryRows(sections) // streamarr-fork: Home is Seerr's Discover view
 
   const audioSort = apiSortBy(s.audioRowsSortBy || 'SortName')
   if (!tried) noteHomePlan(sections)
-  // The Streamarr library never feeds a Home row: not the latest-media rows, not the library
-  // tiles. It stays in Jellyfin for the web picker on PC. Music is out too — Roby doesn't
-  // listen to music from Moonfin, so no Music rows. Music stays in Jellyfin with its left-nav
-  // entry if he ever wants it.
-  const ownLibs = (libraries || []).filter((lib) => !isStreamarrLibrary(lib)
-    && String(lib.CollectionType || '').toLowerCase() !== 'music')
+  const ownLibs = homeLibraries(libraries) // streamarr-fork: no Streamarr or Music library rows
   const ctx = {
     s,
     tried: !!tried,
-    allLibs: ownLibs,
+    allLibs: ownLibs, // streamarr-fork
     libs: [],
     charts,
     seerr: checkSeerr()
@@ -807,7 +754,7 @@ export const planHomeRows = (libraries, tried = null) => {
   // library list has to be in before a library can be told apart as one.
   ctx.libsReady = Promise.all([api.getUserConfiguration().catch(() => null), refreshGameLibraries()]).then(([user]) => {
     const excludes = (user && user.Configuration && user.Configuration.LatestItemsExcludes) || []
-    ctx.libs = ownLibs.filter(
+    ctx.libs = ownLibs.filter( // streamarr-fork
       (lib) =>
         EXCLUDED_COLLECTION_TYPES.indexOf(String(lib.CollectionType || '').toLowerCase()) < 0 &&
         !(isKidsMode(s) && isLiveTvLibrary(lib)) &&

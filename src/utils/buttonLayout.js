@@ -20,7 +20,7 @@ export const OSD_HIDDEN_KEY = 'hiddenOsdButtonsTv';
 // they're tracked separately, and on a title already in the library the HD one is filled and
 // only 4K is left to ask for.
 export const DETAIL_BUTTONS = [
-	{id: 'seerrPlay', label: 'Play'},
+	{id: 'seerrPlay', label: 'Play'}, // streamarr-fork
 	{id: 'seerrRequest', label: 'Request'},
 	{id: 'seerrRequest4k', label: 'Request 4K'},
 	{id: 'shuffle', label: 'Shuffle'},

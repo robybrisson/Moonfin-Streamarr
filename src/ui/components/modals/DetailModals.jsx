@@ -6,7 +6,7 @@ import ItemMenu from './ItemMenu.jsx'
 import ArtworkModal from './ArtworkModal.jsx'
 import IdentifyModal from './IdentifyModal.jsx'
 import SeerrSheets from './SeerrSheets.jsx'
-import StreamarrSheets from './StreamarrSheets.jsx'
+import StreamarrSheets from './StreamarrSheets.jsx' // streamarr-fork
 import SubtitleSearch from './SubtitleSearch.jsx'
 import TrailerPicker from './TrailerPicker.jsx'
 import ReviewDialog from './ReviewDialog.jsx'
@@ -17,7 +17,7 @@ import { OverNav } from '../../layers.jsx'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
 import { pollForSubtitleAppearance, remoteSubtitleNotAppearedMessage, subtitleDownloadLanguages, toSubtitleLanguage } from './remoteSubtitleUtils.js'
 import { itemMenuActions, MEDIA_TYPES } from './itemMenuActions.js'
-import { readVirtualWatched, saveVirtualWatched, withVirtualEpisode, withVirtualSeason } from '../../../utils/virtualWatched.js'
+import { seasonMenuAction } from '../../../streamarr/seasonMenuActions.js' // streamarr-fork
 import { api, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import {
@@ -75,7 +75,7 @@ const hideFromResume = (a, item, serverType) => {
 const hideFromNextUp = (a, item, serverType) => (serverType === 'silo' ? a.hideFromNextUp(item).catch(() => {}) : hideFromResume(a, item, serverType))
 // The card menu, Seerr's sheets, the trailer picker, a review and Genres and Tags draw over the
 // nav. The other dialogs sit in the details page's own layer, under it.
-const OVER_NAV = { menu: true, seerr: true, streamarr: true, trailers: true }
+const OVER_NAV = { menu: true, seerr: true, streamarr: true, trailers: true } // streamarr-fork: streamarr
 // A Seerr card stands for a title the server doesn't hold, so the menu has nothing for it.
 const fromSeerr = (item) => Boolean(item._seerr || item._seerrRaw || item._seerrCredit) || String(item.Id || '').indexOf('seerr-') === 0
 const streamsOf = (ms, type) => ((ms && ms.MediaStreams) || []).filter((s) => s.Type === type)
@@ -169,6 +169,7 @@ export default function DetailModals(props) {
         collectionMemberships: m.collections,
         isContinueWatchingOrNextUp: Boolean(ctx.isContinueWatchingOrNextUp),
         playImmediately: Boolean(ctx.playImmediately),
+        // streamarr-fork: season menu entries
         bulkSeasons: ctx.bulkSeasons || null,
         bulkSeasonNumber: ctx.bulkSeasonNumber,
         selectSeason: Boolean(ctx.onSelectSeason),
@@ -209,28 +210,10 @@ export default function DetailModals(props) {
     const s = settings.all()
     const hide = (stored, key) => JSON.stringify({ ...parseHiddenMap(stored), [key]: new Date().toISOString() })
     try {
-      if (id === 'selectSeason') { if (ctx.onSelectSeason) ctx.onSelectSeason() }
+      if (await seasonMenuAction(id, item, ud, ctx, p)) { /* streamarr-fork: season menu / virtual watched */ }
       else if (id === 'play') p.playCard(item)
       else if (id === 'viewDetails') p.open(item)
-      else if (id === 'watched') {
-        if (item._virtual) {
-          const map = readVirtualWatched()
-          saveVirtualWatched(item.Type === 'Season'
-            ? withVirtualSeason(map, item._tmdbId, item.IndexNumber, !ud.Played)
-            : withVirtualEpisode(map, item._tmdbId, item.ParentIndexNumber, item.IndexNumber, !ud.Played))
-        } else await api.setWatched(item.Id, !ud.Played)
-        if (p && p.onWatchedBulk) p.onWatchedBulk()
-      }
-      else if (id === 'watchedBulk') {
-        let map = readVirtualWatched()
-        for (const season of ctx.bulkSeasons || []) {
-          if (season._virtual) map = withVirtualSeason(map, season._tmdbId, season.IndexNumber, true)
-          else await api.setWatched(season.Id, true)
-        }
-        saveVirtualWatched(map)
-        toast($L('Marked seasons up to {number} as watched').replace('{number}', ctx.bulkSeasonNumber))
-        if (p && p.onWatchedBulk) p.onWatchedBulk()
-      }
+      else if (id === 'watched') await api.setWatched(item.Id, !ud.Played)
       else if (id === 'favorite') await api.setFavorite(item.Id, !ud.IsFavorite)
       else if (id === 'hideContinueWatching') {
         settings.set('hiddenContinueWatchingItems', hide(s.hiddenContinueWatchingItems, item.SeriesId || item.Id))
@@ -690,7 +673,7 @@ export default function DetailModals(props) {
     raise('seerr', { action: id, seerr, item, season })
   }
 
-  // Streamarr's stream-options sheet for the same title. No watchlist toggle here; the sheet
+  // streamarr-fork: Streamarr's stream-options sheet for the same title. No watchlist toggle here; the sheet
   // picks the episode and the stream itself.
   h.openStreamarr = (seerr, item) => raise('streamarr', { seerr, item })
 
@@ -879,6 +862,7 @@ export default function DetailModals(props) {
           onSeerrSwapping={() => p.onSeerrSwapping && p.onSeerrSwapping()}
         />
       </Match>
+      {/* streamarr-fork */}
       <Match when={mode() === 'streamarr'}>
         <StreamarrSheets
           ref={ref}

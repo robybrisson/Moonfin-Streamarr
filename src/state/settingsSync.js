@@ -31,6 +31,7 @@ import {
 } from '../utils/homeLayout.js'
 import { decodeRowTypes, encodeRowTypes, readRowTypes, withServerFields } from '../utils/homeRowTypes.js'
 import * as settings from './settings.js'
+import { forkSyncableKeys, runForkMigrations } from '../streamarr/settingsSyncFork.js' // streamarr-fork
 import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
 import { POSITION_LAYOUT, SIZE_LAYOUT, SPEED_MULTIPLIER } from '../ui/components/shell/loading/layout.js'
 
@@ -265,13 +266,14 @@ const VALUE_CONVERSIONS = {
 // device would overwrite the admin's choice.
 const KIDS_MODE_PICKS = ['kidsModeShowIds', 'kidsModeMovieIds', 'kidsModeGameIds', 'kidsModeGrownUps']
 
-export const SYNCABLE_KEYS = [
-  'shuffleContentType', 'showGenresButton',
+// streamarr-fork: forkSyncableKeys drops the fork's device-local keys and adds virtualWatched.
+export const SYNCABLE_KEYS = forkSyncableKeys([
+  'showShuffleButton', 'shuffleContentType', 'showGenresButton',
   'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
   'mergeContinueWatchingNextUp',
   'continueWatchingDefaultAction',
   'nextUpMaxDays',
-  'hiddenContinueWatchingItems', 'hiddenNextUpSeries', 'virtualWatched',
+  'hiddenContinueWatchingItems', 'hiddenNextUpSeries',
   'mdblistEnabled', 'mdblistRatingSources', 'tmdbEpisodeRatingsEnabled',
   'mdblistWatchingNowEnabled',
   'imdbTop250MoviesEnabled', 'imdbTop250TvShowsEnabled', 'imdbMostPopularMoviesEnabled',
@@ -296,7 +298,7 @@ export const SYNCABLE_KEYS = [
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows',
   'displayAudioRows', 'displayRewatchRow', 'playlistsRowShowEpisodes',
   'favoritesRowSortBy', 'collectionsRowSortBy', 'genresRowSortBy', 'genresRowItemFilter', 'collectionsRowShowEpisodes',
-  'watchedIndicatorBehavior', 'showPosterLabels',
+  'stillWatchingBehavior', 'watchedIndicatorBehavior', 'showPosterLabels',
   'playbackTimeAboveLeft', 'playbackTimeAboveCenter', 'playbackTimeAboveRight',
   'playbackTimeBelowLeft', 'playbackTimeBelowCenter', 'playbackTimeBelowRight',
   'musicPlaybackTimeDisplay', 'liveTvChannelSortBy',
@@ -337,7 +339,7 @@ export const SYNCABLE_KEYS = [
   'radarrCalendarShowCinema', 'radarrCalendarShowDigital', 'radarrCalendarShowPhysical',
   'radarrCalendarShowDate', 'sonarrCalendarShowDate', 'sonarrCalendarShowEpisodeInfo',
   'radarrCalendarHideDownloaded', 'sonarrCalendarHideDownloaded',
-  'seerrShowMissingCollectionItems', 'showSeerrAvailabilityBadges', 'seerrBadgeStyle',
+  'showSeerrButton', 'seerrShowMissingCollectionItems', 'showSeerrAvailabilityBadges', 'seerrBadgeStyle',
   'showCalendarButton', 'calendarStyle', 'calendarWeekStart', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies',
   'calendarLibraryIds', 'calendarIncludeUnmonitored', 'calendarShowSpecials', 'calendarShowBadges', 'calendarColorBy',
   'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction', 'calendarRequestButton', 'calendarRowSeeAll',
@@ -367,7 +369,7 @@ export const SYNCABLE_KEYS = [
   'cardFocusZoom',
   'navbarOpacity',
   'navbarColor',
-]
+])
 
 export const profileToLocal = (serverProfile) => {
   if (!serverProfile) return {}
@@ -606,93 +608,6 @@ const pullFromServer = async (serverUrl, token) => {
 
 const syncFromServer = sharePending((serverUrl, token) => `${serverUrl}|${token}`, pullFromServer)
 
-// The fork defaults Focus Expansion off, but a profile carried over from stock Moonfin already
-// stores it on (stock's default was on), so the new default never takes effect there — the
-// focused card keeps growing and scrolling lags. Once per device, a stored on becomes off, after
-// the login pull, so the change pushes back to the server profile and sticks. The toggle in
-// Settings still turns it back on.
-// The fork defaults the Still Watching prompt off and keeps it device-local (not synced), but a
-// profile carried over from stock Moonfin stores it on. Once per device, force it off after the
-// login pull. The toggle in Settings still turns it back on.
-const FORK_STILL_WATCHING_MIGRATION_KEY = 'streamarrForkStillWatchingMigrated'
-const migrateForkStillWatching = async () => {
-  try {
-    if (await getFromStorage(FORK_STILL_WATCHING_MIGRATION_KEY)) return
-    if (settings.get('stillWatchingBehavior') !== 'disabled') settings.set('stillWatchingBehavior', 'disabled')
-    await saveToStorage(FORK_STILL_WATCHING_MIGRATION_KEY, true)
-  } catch (e) {
-    console.warn('[settingsSync] still watching migration failed:', e.message)
-  }
-}
-
-// The fork defaults the idle screensaver to 10 minutes (stock: 90 seconds, which interrupts
-// browsing), but a profile carried over from stock stores the short timeout. Once per device,
-// set it to 600s after the login pull. The Settings option still changes it.
-const FORK_SCREENSAVER_MIGRATION_KEY = 'streamarrForkScreensaverMigrated'
-const migrateForkScreensaverTimeout = async () => {
-  try {
-    if (await getFromStorage(FORK_SCREENSAVER_MIGRATION_KEY)) return
-    if (settings.get('screensaverTimeout') !== 600) settings.set('screensaverTimeout', 600)
-    await saveToStorage(FORK_SCREENSAVER_MIGRATION_KEY, true)
-  } catch (e) {
-    console.warn('[settingsSync] screensaver migration failed:', e.message)
-  }
-}
-
-// Seerr is a source, not a screen: its rows and search stay, but the nav
-// entry goes. Same for Surprise Me. Both device-local (not synced), forced
-// off once per device after the login pull; Settings toggles still work.
-const FORK_NAV_MIGRATION_KEY = 'streamarrForkNavMigrated'
-const migrateForkNav = async () => {
-  try {
-    if (await getFromStorage(FORK_NAV_MIGRATION_KEY)) return
-    if (settings.get('showSeerrButton') !== false) settings.set('showSeerrButton', false)
-    if (settings.get('showShuffleButton') !== false) settings.set('showShuffleButton', false)
-    await saveToStorage(FORK_NAV_MIGRATION_KEY, true)
-  } catch (e) {
-    console.warn('[settingsSync] nav migration failed:', e.message)
-  }
-}
-
-// Home law: Continue, Next Up, Recently Added, then Discover (Trending, New
-// Movies/Series, Popular, Genres, Networks with the YouTube tile, Studios,
-// Upcoming last). A profile carried over from stock/Roku can store those
-// rows disabled; force them on once per device after the login pull. The
-// discovery rows are also injected in planHomeRows regardless of layout.
-const FORK_HOME_ROWS_MIGRATION_KEY = 'streamarrForkHomeRowsMigrated'
-const FORK_HOME_ROW_IDS = ['resume', 'nextup', 'latest-media', 'seerr_trending', 'seerr_new_movies', 'seerr_new_series', 'seerr_popular_movies', 'seerr_popular_series', 'seerr_movie_genres', 'seerr_series_genres', 'seerr_networks', 'seerr_studios', 'seerr_upcoming_movies', 'seerr_upcoming_series']
-const migrateForkHomeRows = async () => {
-  try {
-    if (await getFromStorage(FORK_HOME_ROWS_MIGRATION_KEY)) return
-    const rows = settings.get('homeRows')
-    if (Array.isArray(rows)) {
-      let changed = false
-      const next = rows.map((row) => {
-        if (row && FORK_HOME_ROW_IDS.indexOf(row.id) >= 0 && row.enabled !== true) { changed = true; return { ...row, enabled: true } }
-        return row
-      })
-      FORK_HOME_ROW_IDS.forEach((id) => {
-        if (!next.some((row) => row && row.id === id)) { next.push({ id, name: id, enabled: true, order: next.length }); changed = true }
-      })
-      if (changed) settings.set('homeRows', next)
-    }
-    await saveToStorage(FORK_HOME_ROWS_MIGRATION_KEY, true)
-  } catch (e) {
-    console.warn('[settingsSync] home rows migration failed:', e.message)
-  }
-}
-
-const FORK_ZOOM_MIGRATION_KEY = 'streamarrForkZoomMigrated'
-const migrateForkFocusZoom = async () => {
-  try {
-    if (await getFromStorage(FORK_ZOOM_MIGRATION_KEY)) return
-    if (settings.get('cardFocusZoom') === true) settings.set('cardFocusZoom', false)
-    await saveToStorage(FORK_ZOOM_MIGRATION_KEY, true)
-  } catch (e) {
-    console.warn('[settingsSync] focus zoom migration failed:', e.message)
-  }
-}
-
 // Tracks which servers went through the first plugin detection, so a server without the
 // plugin isn't probed on every sign-in.
 const PLUGIN_SYNC_INIT_KEY = 'pluginSyncInitialized'
@@ -745,14 +660,8 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
   } finally {
     running[key] = false
     holdPushesForLoginSync = false
-    // After the pull: a profile carried over from stock Moonfin stores Focus Expansion on,
-    // which the fork's off default never reaches. Migrate it once here, before the queued
-    // push goes out, so the off value lands on the server profile too.
-    await migrateForkFocusZoom()
-    await migrateForkStillWatching()
-    await migrateForkScreensaverTimeout()
-    await migrateForkNav()
-    await migrateForkHomeRows()
+    // streamarr-fork: one-time migrations of settings inherited from stock, before the queued push.
+    await runForkMigrations()
     // Anything queued while the pull ran goes out now with the merged settings.
     if (pendingPush && !pushTimer) pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
     applyLogging()

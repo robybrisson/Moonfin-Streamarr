@@ -260,7 +260,7 @@ export const getScreensaverTimeoutOptions = () => [
 	{ value: 120, label: $L('2 minutes') },
 	{ value: 180, label: $L('3 minutes') },
 	{ value: 300, label: $L('5 minutes') },
-	{ value: 600, label: $L('10 minutes') }
+	{ value: 600, label: $L('10 minutes') } // streamarr-fork
 ];
 
 export const getScreensaverDimmingOptions = () => [

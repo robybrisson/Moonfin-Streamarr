@@ -154,7 +154,7 @@ export const railHandlers = (p, rails) => {
   }
   const onRailLong = (id, raw) => {
     const rail = rails()[id]
-    // A held season card opens the season menu (mark watched / bulk), Seerr's included.
+    // streamarr-fork: a held season card opens the season menu (mark watched / bulk), Seerr's included.
     if (raw && (raw._seerrSeason != null || raw.Type === 'Season')) return p.onCellLong({ item: raw, kind: 'card' })
     if (!rail || !rail.cfg.menu || !raw || raw._seerr) return onRailSelect(id, raw)
     p.onCellLong({ item: raw, kind: 'card' })

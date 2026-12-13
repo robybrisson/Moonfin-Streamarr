@@ -233,7 +233,7 @@ class CardBuilder {
         .concat(!seerrOnly && seerr && seerr.factCount > 0 ? [{ kind: 'seerrFacts' }] : [])
         .concat(!seerrOnly && seerr && seerr.streamingCount > 0 ? [{ kind: 'seerrStreaming' }] : [])
         .concat(similar.length ? [mediaSection(librarySectionTitle, similar)] : [])
-        .concat(recommendations.length ? [seerrSection($L('Recommendations'), recommendations)] : [])
+        .concat(recommendations.length ? [seerrSection($L('Recommendations'), recommendations)] : []) // streamarr-fork
         .concat(seerrSimilar.length ? [seerrSection(similar.length ? $L('Similar (Seerr)') : $L('Similar'), seerrSimilar)] : [])),
     }
   }

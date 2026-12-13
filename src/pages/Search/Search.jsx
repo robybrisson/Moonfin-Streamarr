@@ -12,8 +12,7 @@ import { glowShadow, navOnLeft, rgba, theme } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { api, getServerUrl, getServerType } from '../../services/jellyfinApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
-import * as indiearrApi from '../../services/indiearrApi.js'
-import { searchIndieCandidates } from '../../utils/indieMerge.js'
+import { indieCardFields, searchIndie } from '../../streamarr/searchIndie.js' // streamarr-fork
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
 import { withoutBlockedItems } from '../../services/parentalControls.js'
 import {
@@ -52,7 +51,6 @@ const GLOBAL_FETCH_LIMIT = 240
 const PEOPLE_FETCH_LIMIT = 24
 const PEOPLE_GRACE_MS = 1000
 const SEERR_CAP = 24
-const INDIE_CAP = 24
 const RECENT_SEARCHES_KEY = 'search_recentQueries'
 const RECENT_SEARCHES_MAX = 10
 const SMART_SEARCH_DEBOUNCE_MS = 600
@@ -171,23 +169,8 @@ const seerrCard = (item, idx) => {
   }, idx)
 }
 
-const indieCard = (item, idx) => {
-  const title = item.title || ''
-  const subtitle = [item.year, item.creator].filter(Boolean).join(' · ') || 'YouTube'
-  return finishCard({
-    key: `i-${item.id}`,
-    kind: 'indie',
-    w: SHAPES.poster.w,
-    imgH: SHAPES.poster.imgH,
-    image: item.poster || '',
-    placeholder: 'tv',
-    title,
-    titleFont: fontFor(title, 'bold'),
-    subtitle,
-    subtitleFont: fontFor(subtitle),
-    raw: item,
-  }, idx)
-}
+// streamarr-fork: Indiearr result cards
+const indieCard = (item, idx) => finishCard(indieCardFields(item, SHAPES.poster), idx)
 
 const gameCard = (game, idx) => {
   const card = relatedCard(resolveGameLibraryId(game._library), game, null)
@@ -198,6 +181,7 @@ const gameCard = (game, idx) => {
 }
 
 const cardsFor = (kind, items, serverUrl, watchedColor, ctx) =>
+  // streamarr-fork: indie cards
   items.map((it, i) => (kind === 'seerr' ? seerrCard(it, i) : kind === 'indie' ? indieCard(it, i) : kind === 'game' ? gameCard(it, i) : jellyfinCard(it, i, serverUrl, watchedColor, ctx)))
 
 // A game card carries a 12px margin all round, inside the row's 20px gap.
@@ -210,12 +194,13 @@ export default function Search(props) {
   const [loading, setLoading] = createSignal(false)
   const [groups, setGroups] = createSignal([])
   const [seerrResults, setSeerrResults] = createSignal([])
-  const [indieResults, setIndieResults] = createSignal([])
+  const [indieResults, setIndieResults] = createSignal([]) // streamarr-fork
   const [gameResults, setGameResults] = createSignal([])
   // Seerr and Games answer after the library, so the page keeps searching instead of saying no results.
   const [seerrPending, setSeerrPending] = createSignal(false)
-  const [indiePending, setIndiePending] = createSignal(false)
+  const [indiePending, setIndiePending] = createSignal(false) // streamarr-fork
   const [gamesPending, setGamesPending] = createSignal(false)
+  // streamarr-fork: indiePending/indieResults below
   const searching = () => loading() || seerrPending() || indiePending() || gamesPending()
   // How many cards each row has built, as {rowKey: count}.
   const [grown, setGrown] = createSignal({})
@@ -258,11 +243,12 @@ export default function Search(props) {
   const fieldLit = () => zone() === 'field' || zone() === 'voice' || kbOpen() || nativeOpen()
   const seerrLabel = () => seerrState().displayName || $L('Seerr')
   const totalCount = () =>
-    groups().reduce((sum, g) => sum + g.items.length, 0) + seerrResults().length + indieResults().length + gameResults().length + smartItems().length + smartSeerr().length
+    groups().reduce((sum, g) => sum + g.items.length, 0) + seerrResults().length + indieResults().length + gameResults().length + smartItems().length + smartSeerr().length // streamarr-fork
   const hasResults = () => totalCount() > 0
   const tabs = createMemo(() => {
     const list = []
     if (seerrResults().length) list.push({ id: 'seerr', label: `${seerrLabel()}: ${seerrResults().length}` })
+    // streamarr-fork
     if (indieResults().length) list.push({ id: 'indiearr', label: `Indiearr: ${indieResults().length}` })
     if (gameResults().length) list.push({ id: 'games', label: `${$L('Games')}: ${gameResults().length}` })
     list.push({ id: 'all', label: `${$L('All')}: ${totalCount()}` })
@@ -278,6 +264,7 @@ export default function Search(props) {
     }
     groups().forEach((g) => raw.push({ id: g.key, title: g.title, items: g.items, kind: 'jellyfin' }))
     if (seerrResults().length) raw.push({ id: 'seerr', title: seerrLabel(), items: seerrResults(), kind: 'seerr' })
+    // streamarr-fork
     if (indieResults().length) raw.push({ id: 'indiearr', title: 'Indiearr', items: indieResults(), kind: 'indie' })
     if (gameResults().length) raw.push({ id: 'games', title: $L('Games'), items: gameResults(), kind: 'game' })
     const serverUrl = getServerUrl()
@@ -340,7 +327,7 @@ export default function Search(props) {
     if (activeTab() === 'seerr') {
       kind = 'seerr'
       items = seerrResults()
-    } else if (activeTab() === 'indiearr') {
+    } else if (activeTab() === 'indiearr') { // streamarr-fork
       kind = 'indie'
       items = indieResults()
     } else if (activeTab() === 'games') {
@@ -523,10 +510,10 @@ export default function Search(props) {
     batch(() => {
       setGroups([])
       setSeerrResults([])
-      setIndieResults([])
+      setIndieResults([]) // streamarr-fork
       setGameResults([])
       setSeerrPending(false)
-      setIndiePending(false)
+      setIndiePending(false) // streamarr-fork
       setGamesPending(false)
       setGrown({})
       setRowIndex(0)
@@ -585,7 +572,7 @@ export default function Search(props) {
         setScroll(0)
         setLoading(false)
         setSeerrPending(!isStudioQuery && !isKidsMode(s))
-        setIndiePending(!isStudioQuery && !isKidsMode(s))
+        setIndiePending(!isStudioQuery && !isKidsMode(s)) // streamarr-fork
         setGamesPending(my.gameLibs.length > 0 && !isStudioQuery)
         // A new query always starts on All.
         setActiveTab('all')
@@ -601,10 +588,10 @@ export default function Search(props) {
       // Seerr and games load after the library results so the rows appear first.
       if (!isStudioQuery && !isKidsMode(s)) {
         addSeerr(q, id)
-        addIndie(q, id)
+        addIndie(q, id) // streamarr-fork
       } else {
         setSeerrResults([])
-        setIndieResults([])
+        setIndieResults([]) // streamarr-fork
       }
       if (my.gameLibs.length && !isStudioQuery) {
         if (!my.allGames) my.allGames = await fetchAllGames(my.gameLibs)
@@ -653,14 +640,13 @@ export default function Search(props) {
       if (id === my.req) setSeerrPending(false)
     }
   }
-  // Indiearr has no search endpoint; filter its ranked catalogue client-side
-  // (cached 10 min in indiearrApi). Followed series come back via Jellyfin.
+  // streamarr-fork: Indiearr results, filtered client-side from its catalogue.
   const addIndie = async (q, id) => {
     try {
-      const candidates = await indiearrApi.discover(2500)
+      const results = await searchIndie(q)
       if (id !== my.req) return
       batch(() => {
-        setIndieResults(searchIndieCandidates(candidates, q, INDIE_CAP))
+        setIndieResults(results)
         setIndiePending(false)
       })
     } catch (e) {
@@ -807,6 +793,7 @@ export default function Search(props) {
   }
   const openCard = (card) => {
     if (card.kind === 'seerr') return openSeerrItem(router, card.raw)
+    // streamarr-fork
     if (card.kind === 'indie') return router.to(`/indie/item/${encodeURIComponent(card.raw.id)}`, { candidate: card.raw })
     if (card.kind === 'game') {
       const game = card.raw

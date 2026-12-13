@@ -52,6 +52,7 @@ import KidsHome from './Kids/KidsHome.jsx'
 import { router } from '../app/router.js'
 import { focusNav } from '../app/focus.js'
 import { afterDraw } from '../ui/afterDraw.js'
+import { openIndieCard } from '../streamarr/indieRoutes.js' // streamarr-fork
 
 // Home has two modes: the media bar filling the screen, and the rows. Down from the bar shows the
 // rows, Up from the first row shows the bar again, and the swap is instant. The rows sit in a band
@@ -61,7 +62,7 @@ import { afterDraw } from '../ui/afterDraw.js'
 
 cache.setCacheStorage(storage)
 
-// The first ten sections load with Home and the rest as focus comes near them.
+// streamarr-fork: was eight. The first ten sections load with Home and the rest as focus comes near them.
 const EAGER_SECTIONS = 10
 const NEAR_ROWS_ABOVE = 2
 const NEAR_ROWS_BELOW = 5
@@ -177,7 +178,7 @@ function FullHome(props) {
         if (kept && kept.look === L) return kept.row
         const tiles = r.isTileRow || r.isGameRow
         const watching = r.isWatchingNowRow
-        const row = tiles ? shapeTileRow(r, L, st) : watching ? shapeWatchingRow(r, L, st) : r.isPlaceholder ? { ...r, cards: [], seeAll: null } : shapeRow({ ...r, compact: true }, L, st)
+        const row = tiles ? shapeTileRow(r, L, st) : watching ? shapeWatchingRow(r, L, st) : r.isPlaceholder ? { ...r, cards: [], seeAll: null } : shapeRow({ ...r, compact: true }, L, st) // streamarr-fork: compact rows
         row.box = tiles ? tileRowBox(row, st) : watching ? watchingRowBox(row, L) : rowBox(row, L, st)
         row.look = L
         row.band = showsBand(rt, id)
@@ -477,7 +478,7 @@ function FullHome(props) {
   const restore = (rowData) => {
     slots.forEach((slot) => {
       slot.rows = (rowData || []).filter((r) => r._section === slot.section.id)
-      // A section the cache holds nothing for was never loaded when the cache
+      // streamarr-fork: a section the cache holds nothing for was never loaded when the cache
       // was written (rows save as they land). Marking it loaded-empty kept
       // Genres/Networks/Studios off Home for good; leave it to load now.
       slot.started = slot.rows.length > 0
@@ -504,6 +505,7 @@ function FullHome(props) {
     if (!cache.hasDynamicRowConfig(st)) {
       if (mem.rowConfigKey === key && mem.rowData && mem.libraries && mem.featuredItems && cache.isCacheValid(mem.timestamp, cache.CACHE_TTL_VOLATILE)) {
         restore(mem.rowData)
+        // streamarr-fork: after loads the sections the cache didn't hold
         return { g, featured: [mem.featuredItems, mem.featuredConfigKey], after: () => loadSlots(slots.filter((slot) => !slot.started), g).then(() => g === gen && publish()) }
       }
       // Silo's artwork is signed and only known once its item is read in this session, so stored
@@ -529,7 +531,7 @@ function FullHome(props) {
           g,
           featured: [stored.featuredItems, stored.featuredConfigKey],
           after: () => {
-            loadSlots(slots.filter((slot) => !slot.started), g).then(() => g === gen && publish())
+            loadSlots(slots.filter((slot) => !slot.started), g).then(() => g === gen && publish()) // streamarr-fork
             if (!cache.isCacheValid(mem.recentAt, cache.CACHE_TTL_LIBRARIES)) refreshRecentRows()
             if (!cache.isCacheValid(stored.timestamp, cache.CACHE_TTL_VOLATILE)) {
               refreshVolatileData(true)
@@ -924,8 +926,7 @@ function FullHome(props) {
     else if (it.isLibraryTile) {
       store.navSection = it.Id
       router.to(routeForLibrary(it), { library: it })
-    } else if (it._indieNetwork) router.to('/seerr/browse/indie/tv/youtube', { name: 'YouTube' })
-    else if (it._indiearr) router.to(`/indie/item/${encodeURIComponent(it._indieCandidate.id)}`, { candidate: it._indieCandidate })
+    } else if (openIndieCard(it)) { /* streamarr-fork: YouTube tile and Indiearr cards */ }
     else if (isExternalItem(it)) openSeerr(it)
     else if (rowKey === 'studios') {
       if (it.Name) router.to('/library/all', { studioName: it.Name })
@@ -938,7 +939,7 @@ function FullHome(props) {
     }
   }
   const onBarInfo = (it) => {
-    if (it && it._indiearr) return router.to(`/indie/item/${encodeURIComponent(it._indieCandidate.id)}`, { candidate: it._indieCandidate })
+    if (it && it._indiearr) return openIndieCard(it) // streamarr-fork
     if (isExternalItem(it)) return openSeerr(it)
     const [path, data] = routeForItem(it)
     router.to(path, data)

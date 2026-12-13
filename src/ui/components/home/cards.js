@@ -13,7 +13,8 @@ import { normalizeServerUrl } from '../../../utils/serverUrl.js'
 import { fontFor, textWidth } from '../../text.js'
 import { theme } from '../../theme.js'
 import { luminance } from './posterLabels.js'
-import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics, compactPosterSize, COMPACT_CARD_GAP } from './modernCardLayout.js'
+import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics } from './modernCardLayout.js'
+import { compactPosterSize, COMPACT_CARD_GAP } from '../../../streamarr/compactRows.js' // streamarr-fork
 import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowPeek.js'
 import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
@@ -155,14 +156,14 @@ const overviewOf = (it) => {
 // is handed to a component as a prop.
 export const withRaw = (card, it) => Object.defineProperty(card, 'raw', { value: it, enumerable: false, writable: true })
 
-// One card of a Modern or Carousel row. `compact` (Home and library rows only) runs the card one
+// One card of a Modern or Carousel row. streamarr-fork: `compact` (Home and library rows only) runs the card one
 // poster step smaller with the tighter gap, so more fits per row; Seerr's rows never pass it.
 export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount, showServerBadge = false, posterLabels = true, compact = false }) => {
   const serverUrl = it._serverUrl || getServerUrl()
   const isStatic = isStaticLibraryCard(rowKey === 'library-tiles', s)
   const isSquare = it.Type === 'MusicAlbum' || it.Type === 'Audio'
   const isGenre = it.Type === 'Genre' || it.Type === 'MusicGenre'
-  const m = modernCardMetrics({ posterSize: compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize, isSquareItem: isSquare, isStatic })
+  const m = modernCardMetrics({ posterSize: compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize, isSquareItem: isSquare, isStatic }) // streamarr-fork
   const seerrWide = isUnownedSeerrTitle(it) ? seerrWideArtUrl(it) || seerrThumbUrl(it) : null
   const opts = { itemServerUrl: serverUrl, isStaticMyMedia: isStatic, useSeriesThumbnails: s.useSeriesThumbnails }
   const rest = modernCardImageUrl(it, false, opts) || ''
@@ -170,7 +171,7 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
   const metadata = [it._calendarDate && it.Subtitle, metadataLine(it)].filter(Boolean).join(' • ')
   const overview = overviewOf(it)
   const expands =
-    s.cardFocusZoom !== false &&
+    s.cardFocusZoom !== false && // streamarr-fork
     !isStatic &&
     !isSquare &&
     (!!(metadata || it.CommunityRating || overview) || it.Type === 'Genre' || it.Type === 'CollectionFolder' || !!it.isLibraryTile || it._external === true || it._seerr === true)
@@ -347,45 +348,45 @@ export const warmArt = (url) => {
 }
 
 // The cards a row draws in the current look, and the See All card a library's row ends in.
-// `row.compact` (set by Home and by the Library's Row) runs the row one poster step smaller with
+// streamarr-fork: `row.compact` (set by Home and by the Library's Row) runs the row one poster step smaller with
 // the tighter gap; every other caller — Seerr's rows, Details tabs — leaves it off and is
 // untouched. The flag rides on the returned row so rowBox sizes the lane to match.
 export const shapeRow = (row, look, s) => {
   // Every row but Seerr's, the online recommendations and Genres gets the poster labels.
   const posterLabels = !row.isSeerrRow && !row.isOnlineRecoRow && !row.isGenreRow
   const opts = { s, rowKey: row.key, hideProgress: look.hideProgress, hideCount: look.hideCount, plain: !!look.plain, posterLabels }
-  const compact = !!row.compact
-  const gap = compact ? COMPACT_CARD_GAP : 24
+  const compact = !!row.compact // streamarr-fork
+  const gap = compact ? COMPACT_CARD_GAP : 24 // streamarr-fork
   const type = rowCardType(row, s)
   const cardType = type === 'poster' ? 'portrait' : type
   let cards
   let seeAll = null
   // A library's, a collection's or a calendar's row ends in a See All card.
-  // Recently Added rows scroll a full row newest-to-oldest; no See All card after a few titles.
+  // streamarr-fork: Recently Added rows scroll a full row newest-to-oldest; no See All card after a few titles.
   const seesAll = !!(row.collection || row.seeAllCalendar)
   if (look.style === 'classic' || row.forceClassic) {
     // Rows off Home keep poster art. A compact row reads its sizes off the stepped-down setting.
-    const cs = compact ? { ...s, homeRowsPosterSize: compactPosterSize(s.homeRowsPosterSize) } : s
+    const cs = compact ? { ...s, homeRowsPosterSize: compactPosterSize(s.homeRowsPosterSize) } : s // streamarr-fork
     const imageType = look.plain ? 'poster' : rowImageType(row, s)
-    cards = row.items.map((it, i) => classicCard(it, i, { ...opts, s: cs, cardType, imageType }))
+    cards = row.items.map((it, i) => classicCard(it, i, { ...opts, s: cs, cardType, imageType })) // streamarr-fork
     if (seesAll) {
-      const size = classicCardSize(classicShape(cardType, imageType), cs.homeRowsPosterSize)
+      const size = classicCardSize(classicShape(cardType, imageType), cs.homeRowsPosterSize) // streamarr-fork
       seeAll = { w: size.width, h: size.height }
     }
   } else {
     // My Media, music and the Live TV tiles keep plain Modern cards in a Carousel look.
     const carousel = look.style === 'carousel' && isCarouselRow(row, s) && !row.isTileRow
-    cards = row.items.map((it, i) => modernCard(it, i, { ...opts, carousel, compact }))
+    cards = row.items.map((it, i) => modernCard(it, i, { ...opts, carousel, compact })) // streamarr-fork
     if (seesAll) {
-      const m = modernCardMetrics({ posterSize: compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize })
+      const m = modernCardMetrics({ posterSize: compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize }) // streamarr-fork
       seeAll = { w: m.cardWidth, h: m.imageHeight }
     }
   }
-  placeCards(cards, gap)
+  placeCards(cards, gap) // streamarr-fork
   const last = cards[cards.length - 1]
   if (seeAll && last) {
-    seeAll.x = last.x + last.w + gap
+    seeAll.x = last.x + last.w + gap // streamarr-fork
     seeAll.icon = row.seeAllCalendar && !row.collection && !row.library ? 'icons/home_calendar_month.webp' : 'icons/home_grid_view_rounded.webp'
   }
-  return { ...row, cards, seeAll: seeAll && last ? seeAll : null, compact }
+  return { ...row, cards, seeAll: seeAll && last ? seeAll : null, compact } // streamarr-fork
 }

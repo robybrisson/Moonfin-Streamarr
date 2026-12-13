@@ -941,15 +941,15 @@ export const search = async (query, page = 1) => {
 	return request(`/search?query=${encodeURIComponent(query)}&page=${page}`);
 };
 
-export const getMovie = async (tmdbId, language) => {
+export const getMovie = async (tmdbId, language) => { // streamarr-fork
 	return request(`/movie/${tmdbId}${language ? `?language=${encodeURIComponent(language)}` : ''}`);
 };
 
-export const getTv = async (tmdbId, language) => {
+export const getTv = async (tmdbId, language) => { // streamarr-fork
 	return request(`/tv/${tmdbId}${language ? `?language=${encodeURIComponent(language)}` : ''}`);
 };
 
-export const getTvSeason = async (tmdbId, seasonNumber) => {
+export const getTvSeason = async (tmdbId, seasonNumber) => { // streamarr-fork
 	return request(`/tv/${tmdbId}/season/${seasonNumber}`);
 };
 
@@ -1200,7 +1200,7 @@ export default {
 	search,
 	getMovie,
 	getTv,
-	getTvSeason,
+	getTvSeason, // streamarr-fork
 	getPerson,
 	getPersonCombinedCredits,
 	getRequests,

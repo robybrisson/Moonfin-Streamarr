@@ -24,7 +24,7 @@ import { drawQrCode } from '../../../utils/qrCanvas.js'
 import { getRommAccount, startRommLink, unlinkRomm } from '../../../services/gamesApi.js'
 import { forgetPlexMoonbase, getPlexMoonbaseAddress, normalizeMoonbaseAddress, setPlexMoonbaseAddress } from '../../../services/plexMoonbase.js'
 import { plexMoonbaseUrl } from '../../../utils/plexUrls.js'
-import { baseUrl as streamarrBaseUrl, configuredBaseUrl as configuredStreamarrUrl } from '../../../services/streamarrApi.js'
+import { installStreamarrPanels } from '../../../streamarr/settingsPanels.js' // streamarr-fork
 import { KIDS_PIN, clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMatches, registerFailedAttempt, tooManyAttempts } from '../../../utils/pinLockout.js'
 import { PIN_ACCEPTED, dropSignInPin, refreshSignInPin, signInPinChanges, signInPinFor, signInPinMessage, storeSignInPin, verifySignInPin } from '../../../utils/signInPin.js'
 import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/components/settings/blocks.js'
@@ -347,51 +347,8 @@ CUSTOM.moonbaseAddress = (page, row, ctx) => {
 const seerrForm = (page) =>
   page._seerrForm || (page._seerrForm = { authType: 'jellyfin', username: '', password: '', submitting: false, message: '', error: '' })
 
-// Streamarr's base URL. Saved to settings when the keyboard closes; the Streamarr
-// client reads it live on every call, so no restart is needed. Empty auto-derives from
-// the Jellyfin host (:8902).
-CUSTOM.streamarrPanel = (page, row, ctx) => {
-  const st = page._streamarrPanel || (page._streamarrPanel = { address: configuredStreamarrUrl(settings.all().streamarrBaseUrl) })
-  return inputBlock('streamarr-address', {
-    sid: 'setting-streamarrAddress',
-    label: $L('Streamarr Address'),
-    value: st.address,
-    placeholder: streamarrBaseUrl() || 'http://192.168.1.100:8902',
-    purpose: 'url',
-    onLive: (value) => {
-      st.address = value
-      page.refresh()
-    },
-    onDone: (value) => {
-      const saved = String(value || '').trim().replace(/\/+$/, '')
-      settings.set('streamarrBaseUrl', saved)
-      st.address = saved
-      page.refresh()
-    },
-  })
-}
-
-// Indiearr's base URL. Empty auto-derives from the Jellyfin host (:8904).
-CUSTOM.indiearrPanel = (page, row, ctx) => {
-  const st = page._indiearrPanel || (page._indiearrPanel = { address: settings.all().indiearrBaseUrl || '' })
-  return inputBlock('indiearr-address', {
-    sid: 'setting-indiearrAddress',
-    label: $L('Indiearr Address'),
-    value: st.address,
-    placeholder: 'http://192.168.1.100:8904',
-    purpose: 'url',
-    onLive: (value) => {
-      st.address = value
-      page.refresh()
-    },
-    onDone: (value) => {
-      const saved = String(value || '').trim().replace(/\/+$/, '')
-      settings.set('indiearrBaseUrl', saved)
-      st.address = saved
-      page.refresh()
-    },
-  })
-}
+// streamarr-fork: the Streamarr and Indiearr address panels.
+installStreamarrPanels(CUSTOM)
 
 // A row of outlined buttons that fill with the focused button color and grow a little on focus.
 const actionButtons = (k, buttons) => {

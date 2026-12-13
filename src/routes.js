@@ -24,7 +24,7 @@ const Player = lazy(() => import('./pages/Player/Player.jsx'))
 const SeerrDiscover = lazy(() => import('./pages/Seerr/Discover.jsx'))
 const SeerrRequests = lazy(() => import('./pages/Seerr/Requests.jsx'))
 const SeerrBrowse = lazy(() => import('./pages/Seerr/Browse.jsx'))
-const Indie = lazy(() => import('./pages/Indie/Indie.jsx'))
+const Indie = lazy(() => import('./pages/Indie/Indie.jsx')) // streamarr-fork
 const MusicLibrary = lazy(() => import('./pages/Music/MusicLibrary.jsx'))
 const NowPlaying = lazy(() => import('./pages/Music/NowPlaying.jsx'))
 const LiveTV = lazy(() => import('./pages/LiveTV/LiveTV.jsx'))
@@ -64,8 +64,8 @@ defineRoutes([
   // A title, person or collection only Seerr knows opens on Details.
   { path: '/seerr/item/:mediatype/:id', component: Details, keepAlive: true },
   { path: '/seerr/browse/:kind/:mediatype/:itemid', component: SeerrBrowse, keepAlive: true },
-  { path: '/indie/catalogue', component: Indie, keepAlive: true },
-  { path: '/indie/item/:id', component: Indie, keepAlive: true },
+  { path: '/indie/catalogue', component: Indie, keepAlive: true }, // streamarr-fork
+  { path: '/indie/item/:id', component: Indie, keepAlive: true }, // streamarr-fork
   { path: '/settings', component: Settings },
   { path: '/player/:id', component: Player },
   { path: '/livetv', component: LiveTV, keepAlive: true },

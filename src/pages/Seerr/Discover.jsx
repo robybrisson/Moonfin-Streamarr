@@ -192,7 +192,7 @@ const tileCards = (config, items, sizes) => {
       ...base,
       key: `l${it.id}`,
       kind: 'logo',
-      logo: seerrApi.getImageUrl('/' + it.logo, 'w300_filter(duotone,ffffff,bababa)'),
+      logo: seerrApi.getImageUrl('/' + it.logo, 'w300_filter(duotone,ffffff,bababa)'), // streamarr-fork
       inset: sizes.logoInset,
       entryId: it.id,
       entryName: it.name,

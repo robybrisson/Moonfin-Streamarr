@@ -1,7 +1,9 @@
 // Kept apart from the platform storage layer so a plain unit test can import the defaults.
 import {DEFAULT_HOME_ROWS} from '../utils/homeLayout';
+import {withForkDefaults} from '../streamarr/defaultsFork'; // streamarr-fork
 
-export const defaultSettings = {
+// streamarr-fork: withForkDefaults applies the fork's defaults (src/streamarr/defaultsFork.js).
+export const defaultSettings = withForkDefaults({
 	preferTranscode: false,
 	forceDirectPlay: false,
 	experimentalTruehd: false,
@@ -146,7 +148,7 @@ export const defaultSettings = {
 	studiosRowSortOrder: 'auto',
 	collectionsRowShowEpisodes: false,
 	fullScreenRows: false,
-	showShuffleButton: false,
+	showShuffleButton: true,
 	shuffleContentType: 'both',
 	showGenresButton: true,
 	showFavoritesButton: true,
@@ -163,7 +165,6 @@ export const defaultSettings = {
 	nextUpMaxDays: 365,
 	hiddenContinueWatchingItems: null,
 	hiddenNextUpSeries: null,
-	virtualWatched: null,
 	showHomeBackdrop: true,
 	homeBackdropStyle: 'fullScreen',
 	detailsBackdropEnabled: true,
@@ -286,7 +287,7 @@ export const defaultSettings = {
 	navbarAlwaysExpanded: false,
 	oledMode: 'off',
 	screensaverEnabled: true,
-	screensaverTimeout: 600,
+	screensaverTimeout: 90,
 	screensaverDimmingLevel: 50,
 	screensaverDuringAudio: false,
 	// Minutes, or 0 for never.
@@ -309,7 +310,7 @@ export const defaultSettings = {
 	showLoadingAnimationText: true,
 	watchedIndicatorBehavior: 'always',
 	showPosterLabels: true,
-	cardFocusZoom: false,
+	cardFocusZoom: true,
 	useDetailedSubHeadings: true,
 	showMediaDetailsOnLibraryPage: true,
 	libraryCardTitles: true,
@@ -375,7 +376,7 @@ export const defaultSettings = {
 	nextUpBehavior: 'extended',
 	nextUpCountdownStyle: 'both',
 	nextUpTimeout: 7,
-	stillWatchingBehavior: 'disabled',
+	stillWatchingBehavior: 'medium',
 	skipForwardLength: 30000,
 	controlsHideDelay: 5000,
 	// Percent the player controls dim while HDR plays.
@@ -423,15 +424,10 @@ export const defaultSettings = {
 	dtsPassthrough: true,
 	dtshdPassthrough: true,
 	truehdPassthrough: true,
-	showSeerrButton: false,
+	showSeerrButton: true,
 	seerrShowMissingCollectionItems: true,
 	showSeerrAvailabilityBadges: true,
 	seerrBadgeStyle: 'badge',
-	// The Streamarr API on the LAN, reached directly (no Moonbase proxy). Empty auto-derives
-	// from the Jellyfin host on port 8902.
-	streamarrBaseUrl: '',
-	// Indiearr API. Empty auto-derives from the Jellyfin host on port 8904.
-	indiearrBaseUrl: '',
 	showCalendarButton: true,
 	calendarStyle: 'agenda',
 	calendarWeekStart: 'locale',
@@ -476,4 +472,4 @@ export const defaultSettings = {
 	allowInsecureCerts: false,
 	// webOS only, and kept on the TV rather than synced.
 	keepDevModeAlive: true
-};
+});

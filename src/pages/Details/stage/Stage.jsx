@@ -452,7 +452,7 @@ export default function Stage(props) {
           // An episode's own card plays it, and any other opens.
           onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
           onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}
-          onSeasonLong={(n, sel) => p.onSeasonLong && p.onSeasonLong(n, sel)}
+          onSeasonLong={(n, sel) => p.onSeasonLong && p.onSeasonLong(n, sel)} // streamarr-fork
           onEpisodesFocus={() => {}}
           onEpisodesResize={() => layout()}
         />

@@ -26,6 +26,6 @@ export const KEY_MAP = {
   ChannelDown: [34, 428],
   // The context menu key, which the Xbox controller's Menu button and the Vega remote's menu key
   // arrive as (platform/xbox/keys.js, platform/vega/video.js). It opens the focused card's menu.
-  // 457 is LG's Info/Menu IR code (Sofabaton LG device), which nothing else handles.
-  Menu: [93, 'ContextMenu', 457],
+  // streamarr-fork: 457 is LG's Info/Menu IR code (Sofabaton LG device), which nothing else handles.
+  Menu: [93, 'ContextMenu', 457], // streamarr-fork
 }

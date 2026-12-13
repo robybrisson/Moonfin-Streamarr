@@ -10,7 +10,7 @@ import { goHome } from '../library/goHome.js'
 import { browseRefresh } from '../../../state/browseCache.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
-import { isStreamarrLibrary } from '../../../utils/streamarrLibrary.js'
+import { isStreamarrLibrary } from '../../../utils/streamarrLibrary.js' // streamarr-fork
 import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { isInGroup, state as partyState } from '../../../state/watchParty.js'
 import { friendsState } from './friends.js'
@@ -44,15 +44,15 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
   const hasLiveTv = libraries.some(isLiveTvLibrary)
   const showLiveTv = !kids && s.showLiveTvButton !== false && hasLiveTv
   // The Streamarr library stays for the web picker on PC, but it never shows in Moonfin's nav.
-  const navLibraries = librariesForNav(libraries, showLiveTv, { hideLiveTv: kids }).filter((lib) => !isStreamarrLibrary(lib))
+  const navLibraries = librariesForNav(libraries, showLiveTv, { hideLiveTv: kids }).filter((lib) => !isStreamarrLibrary(lib)) // streamarr-fork
   const friends = friendsTick >= 0 ? friendsState() : { social: false, badge: 0 }
   return {
-    // Hard-hidden in the fork: Seerr is a source, not a screen; no Surprise Me.
-    showShuffle: false,
+    // streamarr-fork: hard-hidden in the fork: Seerr is a source, not a screen; no Surprise Me.
+    showShuffle: false, // streamarr-fork
     showGenres: s.showGenresButton !== false,
     showFavorites: s.showFavoritesButton !== false,
     showLiveTv,
-    showSeerr: false,
+    showSeerr: false, // streamarr-fork
     showCalendar: !kids && s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
     showSyncPlay: !kids && s.syncplayEnabled !== false && s.showSyncPlayButton !== false,
     navLibraries,

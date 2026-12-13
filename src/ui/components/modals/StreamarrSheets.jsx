@@ -278,6 +278,21 @@ export default function StreamarrSheets(props) {
         message: g.message || $L('Streamarr could not be reached. Check that it is running and the Streamarr URL in Settings is right.'),
         focusId, actions: [{ id: 'close', label: $L('Close') }],
       })
+    } else if (g && g.kind === 'streams' && (g.state === 'raceFailed' || g.state === 'empty')) {
+      // Nothing to play: Moonfin's own alert (title, message, text buttons along the bottom),
+      // where only the focused button is highlighted, rather than the sheet with a filled button.
+      const episodeLabel = isTv() && g.season ? `S${pad2(g.season)}E${pad2(g.episode)}` : ''
+      const what = [title, episodeLabel].filter(Boolean).join(' ')
+      const failed = g.state === 'raceFailed'
+      const why = failed ? g.reason || $L('None of the streams started in time.') : isTv() ? $L('No streams found for this episode.') : $L('No streams found for this title.')
+      b = coreAlert({
+        t, focusId,
+        title: failed ? $L('No stream started') : $L('No streams found'),
+        message: what ? `${what}: ${why}` : why,
+        actions: failed
+          ? [{ id: 'close', label: $L('Close') }, { id: 'raceAgain', label: $L('Try again') }, { id: 'chooseStream', label: $L('Choose a stream') }]
+          : [{ id: 'close', label: $L('Close') }],
+      })
     } else if (g && g.kind === 'streams') {
       const episodeLabel = isTv() && g.season ? `S${pad2(g.season)}E${pad2(g.episode)}${g.episodeTitle ? ` — ${g.episodeTitle}` : ''}` : ''
       b = scrolled((scroll) =>

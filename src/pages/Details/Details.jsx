@@ -1412,6 +1412,7 @@ export default function Details(props) {
           ParentIndexNumber: n, IndexNumber: e,
           Name: (ep && ep.name) || `Episode ${e}`,
           Overview: (ep && ep.overview) || '',
+          PremiereDate: String((ep ? ep.airDate : x.airDate) || '').slice(0, 10),
           RunTimeTicks: ep && ep.runtime ? ep.runtime * 600000000 : 0,
           _virtual: true, _tmdbId: tmdbId,
           _externalPosterUrl: ep && ep.stillPath ? seerrApi.getImageUrl(ep.stillPath, 'w500') : '',
@@ -1432,7 +1433,14 @@ export default function Details(props) {
       }
       run.splice(at, 0, gap)
     })
-    return { ...L, seasons, seriesEpisodes: run.concat(virtualEpisodes) }
+    const seriesEpisodes = run.concat(virtualEpisodes)
+    // A show opens on its oldest aired episode not yet watched, whether the library holds it or not.
+    const aired = (ep) => !ep._virtual || (ep.PremiereDate && String(ep.PremiereDate).slice(0, 10) <= today)
+    const startAt = seriesEpisodes
+      .filter((ep) => ep.ParentIndexNumber > 0 && ep.IndexNumber != null)
+      .sort((a, b) => (a.ParentIndexNumber - b.ParentIndexNumber) || (a.IndexNumber - b.IndexNumber))
+      .find((ep) => !(ep.UserData && ep.UserData.Played) && aired(ep)) || null
+    return { ...L, seasons, seriesEpisodes, startAt }
   }
   const onSeasonLong = (number, onSelectSeason) => {
     const seasons = (mergedLists(m.lists).seasons || []).filter((x) => x.IndexNumber != null)

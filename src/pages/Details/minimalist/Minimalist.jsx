@@ -101,7 +101,7 @@ export default function Minimalist(props) {
     const epW = 1920 - 56 - left
     let episodesH = 0
     if (hasEpisodes && episodes) {
-      episodesH = episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0], seerrSeasons: v.seerrSeasons, w: epW })
+      episodesH = episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.startAt || v.lists.nextUp[0], seerrSeasons: v.seerrSeasons, w: epW })
     }
     m.episodesH = episodesH
 

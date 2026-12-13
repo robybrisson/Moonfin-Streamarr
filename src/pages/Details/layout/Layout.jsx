@@ -269,7 +269,7 @@ export default function Layout(props) {
       if (!personPage && refs.chips && stageTrackChoices(trackProps(v)).length) present.tracks = true
       const factsItem = it.Type === 'BoxSet' ? { ...it, People: v.lists.cast } : it
       if (!personPage && refs.facts && factGroups(factsItem, v.showsSection).length) present.facts = true
-      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0] }
+      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.startAt || v.lists.nextUp[0] }
       // Asked of the list, since a draw at the page's width would leave the rail scrolled for that width
       const epList = it.Type === 'Season' ? v.lists.episodes : v.lists.seriesEpisodes
       const wantsEpisodes = !personPage && Boolean(refs.episodes) && (it.Type === 'Series' || it.Type === 'Season' || (it.Type === 'Episode' && v.showsSection('moreEpisodes'))) && Boolean(epList && epList.length)

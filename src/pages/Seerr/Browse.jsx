@@ -157,7 +157,7 @@ export default function Browse(props) {
     const m = browseGridMetrics(st.posterSize, st.zoom)
     return { ...m, pitchX: m.cellWidth + m.spacing, pitchY: m.cellHeight + m.spacing }
   })
-  // The toolbar in focus order: Home, Sort & Filter and Seerr Settings, then the status chips.
+  // The toolbar in focus order: Home, Sort & Filter and Settings, then the status chips.
   const tools = createMemo(() => {
     const ids = toolIds()
     const out = ids.map((id, i) => ({ id, kind: 'tool', icon: id, x: 100 + i * 77, cx: 135 + i * 77, i }))
@@ -279,7 +279,7 @@ export default function Browse(props) {
   const dialogRows = createMemo(() => {
     if (st.dialog === 'settings') {
       return [
-        { kind: 'title', id: 't', label: $L('Seerr Settings') },
+        { kind: 'title', id: 't', label: $L('Settings') },
         { kind: 'subtitle', id: 's', label: $L('Poster Size') },
         { kind: 'divider', id: 'd' },
       ].concat(POSTER_SIZE_OPTIONS.map((o) => ({ kind: 'radio', id: `size:${o.key}`, label: o.label(), on: st.posterSize === o.key })))

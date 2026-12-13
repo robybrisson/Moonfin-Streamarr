@@ -169,16 +169,36 @@ export const waitForJob = async (first, { onProgress, cancelled, timeoutMs = WAI
 	return null
 }
 
-// One line of live buffering stats from a /api/status answer, or '' before the torrent is known.
+// The live buffering numbers from a /api/status answer as two lines: who is connected and how
+// fast it's coming in, then how much must still download before playback starts. Newer servers
+// send the buffer target and ETA (buffer_target, buffer_left, start_eta); for an older one the
+// target is estimated as fallbackNeedBytes. Empty lines before the torrent is known.
+export const bufferLines = (live, fallbackNeedBytes = 50 * 1024 * 1024) => {
+	if (!live) return { connected: '', buffer: '' }
+	const seeds = Number(live.num_seeds) || 0
+	const peers = Number(live.num_peers) || 0
+	const swarm = (Number(live.swarm_seeds) || 0) + (Number(live.swarm_peers) || 0)
+	let connected = $L('Connected to {seeds} seeds and {peers} peers').replace('{seeds}', seeds).replace('{peers}', peers)
+	if (swarm > 0) connected += ' ' + $L('({count} in the swarm)').replace('{count}', swarm)
+	connected += ` · ${formatSpeed(live.dlspeed || 0)}`
+	const downloaded = Number(live.downloaded) || 0
+	const target = live.buffer_target != null ? Number(live.buffer_target) : fallbackNeedBytes
+	const left = live.buffer_left != null ? Number(live.buffer_left) : Math.max(0, target - downloaded)
+	const done = Math.max(0, target - left)
+	const speed = Number(live.dlspeed) || 0
+	let eta = live.start_eta
+	if (eta === undefined) eta = left <= 0 ? 0 : speed > 0 ? Math.ceil(left / speed) : null
+	let buffer = $L('Buffered {done} of {need} needed to start').replace('{done}', formatSize(done) || '0 B').replace('{need}', formatSize(target) || '0 B')
+	if (left <= 0) buffer += ` · ${$L('almost ready')}`
+	else if (eta == null) buffer += ` · ${$L('waiting for data')}`
+	else buffer += ` · ${(eta >= 60 ? $L('about {m}m {s}s to go').replace('{m}', Math.floor(eta / 60)).replace('{s}', eta % 60) : $L('about {s}s to go').replace('{s}', eta))}`
+	return { connected, buffer }
+}
+
+// The buffering stats from a /api/status answer as one line, or '' before the torrent is known.
 export const progressNote = (st) => {
-	const live = (st && st.live) || null
-	if (!live) return ''
-	const parts = []
-	if (live.num_seeds != null) parts.push($L('{count} seeds').replace('{count}', live.num_seeds))
-	const speed = formatSpeed(live.dlspeed)
-	if (speed) parts.push(speed)
-	if (live.downloaded != null) parts.push($L('{size} buffered').replace('{size}', formatSize(live.downloaded) || '0 B'))
-	return parts.join(' · ')
+	const lines = bufferLines((st && st.live) || null)
+	return [lines.connected, lines.buffer].filter(Boolean).join(' · ')
 }
 
 // play / resolve in the background, then wait for the stream: the request itself returns in
@@ -231,6 +251,7 @@ export default {
 	resolveAndWait,
 	waitForJob,
 	progressNote,
+	bufferLines,
 	prefetch,
 	status,
 	episodes,

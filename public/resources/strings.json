@@ -3504,5 +3504,12 @@
     "Streamarr": "Streamarr",
     "In Library": "In Library",
     "Not added": "Not added",
-    "Indiearr unavailable": "Indiearr unavailable"
+    "Indiearr unavailable": "Indiearr unavailable",
+    "Connected to {seeds} seeds and {peers} peers": "Connected to {seeds} seeds and {peers} peers",
+    "({count} in the swarm)": "({count} in the swarm)",
+    "Buffered {done} of {need} needed to start": "Buffered {done} of {need} needed to start",
+    "almost ready": "almost ready",
+    "waiting for data": "waiting for data",
+    "about {m}m {s}s to go": "about {m}m {s}s to go",
+    "about {s}s to go": "about {s}s to go"
 }

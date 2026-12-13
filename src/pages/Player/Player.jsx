@@ -39,7 +39,7 @@ import { cssShift, fontFor, uiFont } from '../../ui/text.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
-import { resolveAndWait as streamarrResolve, prefetch as streamarrPrefetch, status as streamarrStatus, playAndWait as streamarrPlay, errorMessage as streamarrErrorMessage, progressNote as streamarrProgressNote } from '../../services/streamarrApi.js'
+import { resolveAndWait as streamarrResolve, prefetch as streamarrPrefetch, status as streamarrStatus, playAndWait as streamarrPlay, errorMessage as streamarrErrorMessage, progressNote as streamarrProgressNote, bufferLines as streamarrBufferLines } from '../../services/streamarrApi.js'
 import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
@@ -1012,19 +1012,10 @@ export default function Player(props) {
       try {
         const res = await streamarrStatus(jobId)
         if (mine !== my.startGen || gone || s.itemId !== item.Id || !s.buffering) return
-        const live = (res && res.live) || {}
-        const need = STREAMARR_START_MB * 1024 * 1024
-        const downloaded = live.downloaded || 0
-        const speed = live.dlspeed || 0
-        const speedText = speed >= 1048576 ? `${(speed / 1048576).toFixed(1)} MB/s` : speed >= 1024 ? `${Math.round(speed / 1024)} KB/s` : `${Math.round(speed)} B/s`
-        const eta = speed > 0 && downloaded < need ? Math.ceil((need - downloaded) / speed) : null
-        const etaText = eta == null ? '—' : eta >= 60 ? `~${Math.floor(eta / 60)}m ${eta % 60}s` : `~${eta}s`
-        s.streamarrStats = $L('Seeds: {seeds} · Speed: {speed} · Buffered {buffered} MB of {need} MB needed · starts in {eta}')
-          .replace('{seeds}', live.num_seeds != null ? live.num_seeds : 0)
-          .replace('{speed}', speedText)
-          .replace('{buffered}', Math.floor(downloaded / (1024 * 1024)))
-          .replace('{need}', STREAMARR_START_MB)
-          .replace('{eta}', etaText)
+        // Who's connected and how fast, then the buffer still needed (the server's own target
+        // when it sends one, else the player's start threshold).
+        const lines = streamarrBufferLines((res && res.live) || {}, STREAMARR_START_MB * 1024 * 1024)
+        s.streamarrStats = [lines.connected, lines.buffer].filter(Boolean).join(' · ')
       } catch (e) {
         // The last stats stay up; the next poll retries.
       }

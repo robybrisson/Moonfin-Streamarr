@@ -193,22 +193,26 @@ export const raceLines = (race) => {
 		if (found > 0) line += ` · ${found} ${$L('found')}`
 		return [line]
 	}
+	// The top 3 (best first) with their progress, then one line counting the rest.
 	const elapsed = Math.floor(Number(race.elapsed) || 0)
-	const window = Math.floor(Number(race.window) || 0)
-	let head = $L('Racing {count} streams').replace('{count}', candidates.length)
-	if (window > 0 && race.phase === 'racing') head += ` · ${elapsed}s ${$L('of')} ${window}s max`
-	if (found > 0) head += ` · ${found} ${$L('found')}`
+	let head = $L('Leading streams')
+	if (race.phase === 'racing') head += ` · ${elapsed}s`
 	const lines = [head]
 	candidates.forEach((c) => {
 		let name = [c.resolution, c.group].filter(Boolean).join(' ') || $L('stream')
 		if (c.leading === true) name = `★ ${name}`
-		const bits = [name, `${Number(c.num_seeds) || 0} ${$L('seeds')}, ${Number(c.num_peers) || 0} ${$L('peers')}`, formatSpeed(c.dlspeed || 0) || '0 KB/s']
-		if (c.eta != null) bits.push(startsIn(Number(c.eta)))
-		else if (c.need != null) bits.push($L('no data yet'))
+		const bits = [name, formatSpeed(c.dlspeed || 0) || '0 KB/s']
+		const need = Number(c.need) || 0
+		if (need > 0) bits.push(`${Math.min(100, Math.floor(((Number(c.downloaded) || 0) * 100) / need))}% ${$L('buffered')}`)
 		if (c.keeps_up === false) bits.push($L('too slow to keep playing'))
+		else if (c.eta != null) bits.push(startsIn(Number(c.eta)))
+		else bits.push($L('no data yet'))
 		if (c.good === true) bits.push('✓')
 		lines.push(bits.join(' · '))
 	})
+	const others = Number(race.others) || 0
+	const tail = [others > 0 ? `${others} ${$L('more trying')}` : '', found > 0 ? `${found} ${$L('found')}` : ''].filter(Boolean).join(' · ')
+	if (tail) lines.push(tail)
 	return lines
 }
 

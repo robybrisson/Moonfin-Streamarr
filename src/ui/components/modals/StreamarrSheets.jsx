@@ -99,7 +99,7 @@ export default function StreamarrSheets(props) {
     g.racing = true
     g.state = 'playing'
     g.focus = 'cancel'
-    g.status = $L('Testing streams for about a minute to find one that starts soon and keeps playing…')
+    g.status = $L('Testing streams to find one that starts soon and keeps playing…')
     g.progress = ''
     render()
     const result = await streamarrApi.playAndWait({

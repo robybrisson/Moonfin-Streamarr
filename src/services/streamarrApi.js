@@ -173,6 +173,15 @@ export const waitForJob = async (first, { onProgress, cancelled, timeoutMs = WAI
 // fast it's coming in, then how much must still download before playback starts. Newer servers
 // send the buffer target and ETA (buffer_target, buffer_left, start_eta); for an older one the
 // target is estimated as fallbackNeedBytes. Empty lines before the torrent is known.
+// "ready" / "starts in ~45s" / "starts in ~3m" / "starts in ~1h 10m"
+export const startsIn = (seconds) => {
+	const s = Math.floor(Number(seconds) || 0)
+	if (s <= 0) return $L('ready')
+	if (s < 60) return `${$L('starts in')} ~${s}s`
+	if (s < 3600) return `${$L('starts in')} ~${Math.floor((s + 30) / 60)}m`
+	return `${$L('starts in')} ~${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
+}
+
 // A race-to-play status (job.race from /api/status) as lines: the search, then one line per
 // stream in the race (★ on the one ahead) with its seeds, peers, speed and bytes so far.
 export const raceLines = (race) => {
@@ -187,15 +196,15 @@ export const raceLines = (race) => {
 	const elapsed = Math.floor(Number(race.elapsed) || 0)
 	const window = Math.floor(Number(race.window) || 0)
 	let head = $L('Racing {count} streams').replace('{count}', candidates.length)
-	if (window > 0 && race.phase === 'racing') head += ` · ${elapsed}s ${$L('of')} ${window}s`
+	if (window > 0 && race.phase === 'racing') head += ` · ${elapsed}s ${$L('of')} ${window}s max`
 	if (found > 0) head += ` · ${found} ${$L('found')}`
 	const lines = [head]
 	candidates.forEach((c) => {
 		let name = [c.resolution, c.group].filter(Boolean).join(' ') || $L('stream')
 		if (c.leading === true) name = `★ ${name}`
 		const bits = [name, `${Number(c.num_seeds) || 0} ${$L('seeds')}, ${Number(c.num_peers) || 0} ${$L('peers')}`, formatSpeed(c.dlspeed || 0) || '0 KB/s']
-		const got = formatSize(c.downloaded)
-		if (got && Number(c.downloaded) > 0) bits.push(got)
+		if (c.eta != null) bits.push(startsIn(Number(c.eta)))
+		else if (c.need != null) bits.push($L('no data yet'))
 		lines.push(bits.join(' · '))
 	})
 	return lines

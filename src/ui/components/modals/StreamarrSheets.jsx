@@ -99,7 +99,7 @@ export default function StreamarrSheets(props) {
     g.racing = true
     g.state = 'playing'
     g.focus = 'cancel'
-    g.status = $L('Finding the fastest stream…')
+    g.status = $L('Finding a stream that can start within a few minutes…')
     g.progress = ''
     render()
     const result = await streamarrApi.playAndWait({
@@ -113,7 +113,7 @@ export default function StreamarrSheets(props) {
         if (r && r.phase !== 'picked') {
           g.progress = streamarrApi.raceLines(r).join('\n')
         } else {
-          if (r && r.winner) g.status = $L('Fastest stream found. Buffering {name}…').replace('{name}', r.winner)
+          if (r && r.winner) g.status = $L('Found one. Buffering {name}…').replace('{name}', r.winner)
           const lines = streamarrApi.bufferLines((st && st.live) || null)
           g.progress = [lines.connected, lines.buffer].filter(Boolean).join('\n')
         }

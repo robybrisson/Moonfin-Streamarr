@@ -8,7 +8,9 @@ while Streamarr also requests it for your library. The Home page is
 Seerr's Discover view, not a list of libraries.
 
 Branch: `streamarr-fork`. Upstream: Moonfin-Client/Smart-TV.
-Checks: `npm run check` (231 checks, all passing at the time of writing).
+Checks: `npm run check` (240 checks, all passing at the time of writing).
+Keeping up with upstream: see [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md). Fork logic lives in
+`src/streamarr/`, and upstream files only carry hooks marked `streamarr-fork`.
 
 ## Screenshots
 
@@ -170,7 +172,7 @@ git clone https://github.com/<you>/Moonfin-Streamarr.git
 cd Moonfin-Streamarr
 git checkout streamarr-fork
 npm install
-npm run check        # 231 checks — keep them green
+npm run check        # 240 checks — keep them green
 ```
 
 ## Package

@@ -131,7 +131,9 @@ export default function StreamarrSheets(props) {
       cancelled: () => !alive || S.dialog !== g,
       onProgress: (st) => {
         if (!alive || S.dialog !== g) return
-        g.progress = streamarrApi.progressNote(st)
+        // Two lines: who's connected and the speed, then the buffer still to go.
+        const lines = streamarrApi.bufferLines((st && st.live) || null)
+        g.progress = [lines.connected, lines.buffer].filter(Boolean).join('\n')
         render()
       },
     }).catch(() => null)

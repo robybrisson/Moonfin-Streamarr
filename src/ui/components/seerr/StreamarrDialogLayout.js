@@ -219,7 +219,7 @@ export const streamDialog = ({ t, s, focusId, scroll, clipBody }) => coreDialog(
     } else if (s.state === 'playing') {
       y += spinnerBox(d, x, y, w, !measuring && onScreen(y - by, SPINNER_H))
       drawNote($L('Starting stream…'))
-      if (s.progress) drawNote(s.progress)
+      if (s.progress) String(s.progress).split('\n').forEach((line) => drawNote(line))
       y += dp(20)
       drawButtons([{ id: 'cancel', label: $L('Cancel') }])
     } else if (s.state === 'empty') {

@@ -924,7 +924,7 @@ function FullHome(props) {
     else if (it.isLibraryTile) {
       store.navSection = it.Id
       router.to(routeForLibrary(it), { library: it })
-    } else if (it._indieNetwork) router.to('/indie/catalogue')
+    } else if (it._indieNetwork) router.to('/seerr/browse/indie/tv/youtube', { name: 'YouTube' })
     else if (it._indiearr) router.to(`/indie/item/${encodeURIComponent(it._indieCandidate.id)}`, { candidate: it._indieCandidate })
     else if (isExternalItem(it)) openSeerr(it)
     else if (rowKey === 'studios') {

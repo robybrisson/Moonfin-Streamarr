@@ -7,6 +7,7 @@ import $L from '../../../services/i18n.js'
 import { cssShift, textWidth as faceWidth, uiFont } from '../../text.js'
 import { roboto, robotoShift, robotoWidth } from '../shell/MessageMarkdown.js'
 import { alphaHex } from '../../themeColor.js'
+import { relativeLuminance } from '../../../theme/themeSpec.js'
 import { coreAlert, moveFocus, wrapText } from './SeerrDialogLayout.js'
 
 export { coreAlert, moveFocus, wrapText }
@@ -22,6 +23,10 @@ const SCREEN_H = 1080
 const PANEL_W = dp(440)
 // The scrim's 24dp padding caps a panel's height, and the body scrolls inside what's left.
 const PANEL_MAX_H = SCREEN_H - 2 * dp(24)
+
+// Black or white, whichever reads on fill (a #rrggbb or #rrggbbaa color). White on the default
+// cyan accent is only 2.9:1, which is why the Best chip and Play best were hard to read.
+const readableInk = (fill) => (relativeLuminance(String(fill || '#000000').slice(0, 7)) > 0.179 ? '#000000ff' : '#ffffffff')
 
 const white = (a) => `#ffffff${alphaHex(a)}`
 const rgbOf = (lc) => String(lc || '#1a1a1aff').slice(0, 7)
@@ -61,8 +66,8 @@ const coreDialog = ({ t, title, focusId, body, bodyInset = 0, scroll = 0, clipBo
   const y = Math.max(dp(24), (SCREEN_H - h) / 2)
   d.rect(0, 0, SCREEN_W, SCREEN_H, 0, '#0000008a')
   // 8-bit Hero's panels are square with a 3px edge in its surface variant.
-  if (t.isPixel) d.rect(x, y, PANEL_W, h, 0, `${rgbOf(t.surface)}e6`, 3, t.surfaceVariant)
-  else d.rect(x, y, PANEL_W, h, dp(20), `${rgbOf(t.surface)}e6`, 1, t.isGlass ? white(0.2) : t.os(0.12))
+  if (t.isPixel) d.rect(x, y, PANEL_W, h, 0, `${rgbOf(t.surface)}ff`, 3, t.surfaceVariant)
+  else d.rect(x, y, PANEL_W, h, dp(20), `${rgbOf(t.surface)}ff`, 1, t.isGlass ? white(0.2) : t.os(0.12))
   d.text(x + 1 + dp(24), y + 1 + dp(20), title, dp(20), 'bold', t.onSurface, dp(20) * 1.17, { title: true })
   const divY = y + 1 + dp(20) + titleH
   d.rect(x + 1, divY, inner, dp(1), 0, t.os(0.08))
@@ -121,8 +126,9 @@ const dialogButton = (d, { id, row, x, y, w, label, icon, primary, primaryColor,
   const lw = textWidth(label, size, 'bold') + dp(0.25) * label.length
   const iw = icon ? dp(18) + dp(8) : 0
   const lx = x + (w - lw - iw) / 2
-  // A primary button keeps white on its own fill; the others write in the panel's text color.
-  const color = !enabled ? d.t.os(0.38) : foreground || (primary ? '#ffffffff' : d.t.onSurface)
+  // A primary button writes in black or white, whichever reads on its fill; the others write in
+  // the panel's text color.
+  const color = !enabled ? d.t.os(0.38) : foreground || (primary ? readableInk(fill) : d.t.onSurface)
   if (icon) d.icon(lx, y + (h - dp(18)) / 2, dp(18), icon, color)
   d.text(lx + iw, y + dp(14), label, size, 'bold', color, size * 1.43, { ls: dp(0.25) })
   return h
@@ -165,9 +171,9 @@ const streamRow = (d, { id, row, x, y, w, stream, focusId, draw = true }) => {
     const cx = x + w - dp(12) - chipW
     d.rect(cx, y + (h - dp(22)) / 2, chipW, dp(22), dp(11), d.t.accent)
     const bw = textWidth($L('Best'), dp(12), 'bold')
-    d.text(cx + (chipW - bw) / 2, y + (h - dp(22)) / 2 + dp(4), $L('Best'), dp(12), 'bold', d.t.onAccent, dp(12) * 1.43)
+    d.text(cx + (chipW - bw) / 2, y + (h - dp(22)) / 2 + dp(4), $L('Best'), dp(12), 'bold', readableInk(d.t.accent), dp(12) * 1.43)
   }
-  if (hasDetail) d.text(lx, y + dp(10) + titleLh + dp(2), stream.detail, dp(12), 'regular', d.t.os(0.54), detailLh, { ls: ROW_LS, maxw: w - 2 * dp(12) })
+  if (hasDetail) d.text(lx, y + dp(10) + titleLh + dp(2), stream.detail, dp(12), 'regular', d.t.os(0.72), detailLh, { ls: ROW_LS, maxw: w - 2 * dp(12) })
   return h
 }
 

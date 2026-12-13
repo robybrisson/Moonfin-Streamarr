@@ -13,6 +13,8 @@ import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import * as seerrApi from '../../services/seerrApi.js'
+import * as indiearrApi from '../../services/indiearrApi.js'
+import { sortIndieCandidates } from '../../utils/indieMerge.js'
 import { POSTER_SIZE_OPTIONS, seerrPosterSize } from '../../utils/gridChrome.js'
 import {
   buildSeerrDiscoverParams, getSeerrSortOptions, getSeerrTvStatusOptions, getSeerrMinRatingOptions, getSeerrMinVoteOptions,
@@ -42,6 +44,30 @@ const STATUS_FILTERS = [
   { key: 'requested', label: () => $L('Requested') },
 ]
 const TOOLS = ['home', 'sort', 'settings']
+// Streamarr fork: the YouTube Networks tile opens this same grid (kind 'indie') on Indiearr's
+// ranked catalogue, so YouTube looks like every other network. Indiearr has no Seerr sort or
+// filters, so it drops the Sort & Filter tool, and its chips say what Add to library did.
+const INDIE_TOOLS = ['home', 'settings']
+const INDIE_FILTERS = [
+  { key: 'all', label: () => $L('All') },
+  { key: 'available', label: () => $L('In Library') },
+  { key: 'notadded', label: () => $L('Not added') },
+]
+// A candidate as a Seerr-shaped entry: followed reads as available, so the card and the focused
+// line show the same status pill a library title gets.
+const indieEntry = (c) => ({
+  id: c.id,
+  name: c.title || '',
+  firstAirDate: c.year ? `${c.year}-01-01` : '',
+  voteAverage: 0,
+  mediaType: 'tv',
+  mediaInfo: c.followed ? { status: MEDIA_STATUS.AVAILABLE } : null,
+  indiePoster: c.poster || '',
+  indieLine: [c.year ? String(c.year) : '', c.episode_count ? `${c.episode_count} ${$L('episodes')}` : '', c.followed ? $L('In Library') : '']
+    .filter(Boolean)
+    .join('  '),
+  candidate: c,
+})
 // The grid's window, from 24px under the header to the footer.
 const GRID_H = 684
 const FILTER_KEYS = ['sortBy', 'statusFilter', 'letter', 'genreIds', 'tvStatuses', 'language', 'minRating', 'minVotes', 'runtime', 'released']
@@ -105,7 +131,7 @@ export default function Browse(props) {
     // The focused title's line, kept after a reload.
     entry: null,
   })
-  const my = { gen: 0, page: 1, totalPages: 1, loadingMore: false, missed: false, cooldown: false, optionsRequested: false, saved: null, key: '', alive: true }
+  const my = { indieTotal: 0, gen: 0, page: 1, totalPages: 1, loadingMore: false, missed: false, cooldown: false, optionsRequested: false, saved: null, key: '', alive: true }
   const titleFont = uiFont()
   const lineFont = uiFont('medium')
   const chipFont = uiFont()
@@ -118,6 +144,9 @@ export default function Browse(props) {
   onCleanup(() => (my.alive = false))
 
   const t = () => theme()
+  const indie = () => props.kind === 'indie'
+  const toolIds = () => (indie() ? INDIE_TOOLS : TOOLS)
+  const statusFilters = () => (indie() ? INDIE_FILTERS : STATUS_FILTERS)
   const title = () => {
     if (props.name) return props.name
     if (props.kind === 'all') return props.mediatype === 'tv' ? $L('Series') : $L('Movies')
@@ -130,13 +159,14 @@ export default function Browse(props) {
   })
   // The toolbar in focus order: Home, Sort & Filter and Seerr Settings, then the status chips.
   const tools = createMemo(() => {
-    const out = TOOLS.map((id, i) => ({ id, kind: 'tool', icon: id, x: 100 + i * 77, cx: 135 + i * 77, i }))
-    let x = 351
-    STATUS_FILTERS.forEach((option, n) => {
+    const ids = toolIds()
+    const out = ids.map((id, i) => ({ id, kind: 'tool', icon: id, x: 100 + i * 77, cx: 135 + i * 77, i }))
+    let x = 100 + ids.length * 77 + 20
+    statusFilters().forEach((option, n) => {
       const on = st.statusFilter === option.key
       const label = option.label()
       const w = Math.round(textWidth(label, 20, on ? 'bold' : 'regular') + 34)
-      out.push({ id: option.key, kind: 'chip', label, on, x, w, cx: x + w / 2, i: n + 3 })
+      out.push({ id: option.key, kind: 'chip', label, on, x, w, cx: x + w / 2, i: n + ids.length })
       x += w + 10
     })
     return out
@@ -164,12 +194,13 @@ export default function Browse(props) {
     if (was && was.i === i && was.m === m) return was.card
     const card = {
       ...posterModel(entry, i, { subtitle: '', artW: m.artWidth, mediaType: st.mt }),
-      subParts: subtitleRuns(cardSubtitle(entry)),
+      subParts: subtitleRuns(entry.indieLine != null ? entry.indieLine : cardSubtitle(entry)),
       initial: '',
       placeholderIcon: 'movie',
       x: (i % m.columns) * m.pitchX + m.inset,
       y: Math.floor(i / m.columns) * m.pitchY + m.headroom,
     }
+    if (entry.indiePoster != null) card.image = entry.indiePoster
     built.set(entry, { i, m, card })
     return card
   }
@@ -231,12 +262,13 @@ export default function Browse(props) {
     return { title: name, titleFont: fontFor(name, 'bold'), texts, star, badge }
   })
   const statusFooter = () => {
-    const option = STATUS_FILTERS.find((o) => o.key === st.statusFilter)
+    const option = statusFilters().find((o) => o.key === st.statusFilter)
     return option ? option.label() : $L('All')
   }
   const countFooter = () => $L('{count} Items').replace('{count}', st.items.length)
   const empty = () => {
     if (st.loading || st.items.length) return ''
+    if (indie()) return my.indieTotal ? $L('No results') : $L('Indiearr unavailable')
     return st.enabled ? $L('No results') : $L('Seerr is not configured')
   }
   const showMediaTypeFilter = () => props.kind === 'genre' || props.kind === 'keyword' || props.kind === 'all'
@@ -308,7 +340,17 @@ export default function Browse(props) {
     })
     writeBrowseState(my.key, state)
   }
+  const fetchIndie = async () => {
+    const candidates = sortIndieCandidates(await indiearrApi.discover(200).catch(() => []), true)
+    my.indieTotal = candidates.length
+    const matches = candidates.map(indieEntry).filter((entry) => {
+      if (st.statusFilter === 'notadded') return !entry.mediaInfo && matchesBrowseFilters(entry, 'all', st.letter)
+      return matchesBrowseFilters(entry, st.statusFilter, st.letter)
+    })
+    return { matches, totalPages: 1 }
+  }
   const fetchMatches = async (page) => {
+    if (indie()) return fetchIndie()
     const params = {
       page,
       sortBy: st.sortBy,
@@ -533,6 +575,7 @@ export default function Browse(props) {
     const entry = st.items[i]
     if (!entry) return
     writeBrowseState(my.key, { focusedId: entry.id, pagesLoaded: my.page })
+    if (entry.candidate) return router.to(`/indie/item/${encodeURIComponent(entry.id)}`, { candidate: entry.candidate })
     // Only the id and type go along, so the title opens on its Seerr page.
     openSeerrItem(router, { id: entry.id, mediaType: entry.media_type || entry.mediaType || (entry.title ? 'movie' : 'tv') })
   }
@@ -554,6 +597,8 @@ export default function Browse(props) {
       }
     })
     focusZone()
+    // Indiearr's catalogue needs no Seerr.
+    if (indie()) return reload(true)
     const seerr = await checkSeerr()
     if (!my.alive) return
     if (!seerr.enabled) {
@@ -692,21 +737,21 @@ export default function Browse(props) {
       </view>
 
       <view>
-        <For each={tools().slice(0, 3)}>
+        <For each={tools().slice(0, toolIds().length)}>
           {(tool) => {
             const focused = () => toolFocus() === tool.i
             return (
               <view x={tool.x} y={185} width={70} height={70} onPointerOver={() => pointAt('tools', tool.i)}>
                 <view width={70} height={70} borderRadius={10} color={t().buttonFocused} alpha={focused() ? 1 : 0} />
                 <view width={70} height={70} borderRadius={10} color="#00000000" border={{ width: 2, color: hex(t().focus) }} alpha={focused() ? 1 : 0} />
-                <view x={11.5} y={11.5} width={47} height={47} src={'icons/' + tool.icon + '.webp'} color={focused() ? t().onButtonFocused : t().ob(0.5)} />
+                <view x={11.5} y={11.5} width={47} height={47} src={'icons/' + tool.icon + '.webp'} color={focused() ? t().onButtonFocused : t().ob(0.75)} />
               </view>
             )
           }}
         </For>
       </view>
       <view>
-        <For each={tools().slice(3)}>
+        <For each={tools().slice(toolIds().length)}>
           {(chip) => (
             <view x={chip.x} y={201} width={chip.w} height={38} onPointerOver={() => pointAt('tools', chip.i)}>
               <view width={chip.w} height={38} borderRadius={19} color={chip.on ? t().status.downloading : t().ob(0.08)} />
@@ -732,7 +777,7 @@ export default function Browse(props) {
                 fontFamily={lt.on ? letterOnFont : letterFont}
                 fontSize={25}
                 lineHeight={33}
-                color={lt.on ? t().status.downloading : t().ob(0.55)}
+                color={lt.on ? t().status.downloading : t().ob(0.75)}
               >
                 {lt.label}
               </text>
@@ -791,10 +836,10 @@ export default function Browse(props) {
         {empty()}
       </text>
 
-      <text x={100} y={1051.5} fontFamily={footFont} fontSize={18} color={t().ob(0.3)}>
+      <text x={100} y={1051.5} fontFamily={footFont} fontSize={18} color={t().ob(0.55)}>
         {statusFooter()}
       </text>
-      <text x={1820} y={1049} mountX={1} fontFamily={footFont} fontSize={22} color={t().ob(0.45)}>
+      <text x={1820} y={1049} mountX={1} fontFamily={footFont} fontSize={22} color={t().ob(0.65)}>
         {countFooter()}
       </text>
 

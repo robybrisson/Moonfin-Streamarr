@@ -39,11 +39,14 @@ export default function Button(props) {
   })
   const fill = () => {
     if (!props.neutral) return props.focused ? '#ffffffff' : props.primary ? '#00a4dcff' : '#ffffff26'
-    return props.focused ? '#e6e6e6ff' : props.selected ? '#3e454dff' : '#7d848cff'
+    // Streamarr fork: the resting fill was mid grey (#7d848c) under light grey ink, about 1.6:1,
+    // so unfocused buttons read as blank grey blocks. A darker fill under white reads at 8:1+.
+    return props.focused ? '#e6e6e6ff' : props.selected ? '#2c3238ff' : '#4a5058ff'
   }
   const ink = () => {
-    if (!props.neutral) return props.focused ? '#101010ff' : '#ffffffff'
-    return props.focused ? '#4c5059ff' : '#e6e6e6ff'
+    // White on the cyan primary pill is only 2.9:1, so it takes dark ink.
+    if (!props.neutral) return props.focused || props.primary ? '#101010ff' : '#ffffffff'
+    return props.focused ? '#33363dff' : '#ffffffff'
   }
   const dim = () => (!props.neutral || !props.disabled ? FULL : props.focused ? DIM_FOCUSED : DIM)
   return (

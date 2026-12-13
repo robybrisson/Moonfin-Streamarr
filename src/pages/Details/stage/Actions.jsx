@@ -81,7 +81,9 @@ export default function StyledActions(props) {
         // As in Core, the labeled first button is a full pill and the rest are circles. Pixel themes
         // square them off.
         k: b.id, i: p.i, x: p.x, y: p.y, w: p.w, h: p.h, r: tk.isPixel ? 0 : Math.min(p.w, p.h) / 2, lead: p.lead,
-        fill: lit ? tint(b, tk) : theme().os(0.06),
+        // Streamarr fork: a resting button was a 6% wash of the text color, so over bright art its
+        // white label sat on near-white. A dark backing (light on light themes) keeps it legible.
+        fill: lit ? tint(b, tk) : tk.isLight ? '#ffffffb3' : '#0000008c',
         onFill: lit ? tint(b, tk) : tk.buttonFocused,
         icon: `icons/d/${b.icon}.webp`, iconX, iconY: (p.h - iconSize) / 2,
         ink: lit ? lightColor(b, tk) : theme().onSurface,

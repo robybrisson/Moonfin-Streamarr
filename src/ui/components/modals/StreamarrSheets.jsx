@@ -48,8 +48,10 @@ export default function StreamarrSheets(props) {
   }
   const later = (fn) => setTimeout(() => alive && fn(), 0)
 
-  const showUnavailable = () => {
-    S.dialog = { kind: 'error', focus: 'close' }
+  // message: why it failed (streamarrApi.errorMessage()); the generic "could not be reached"
+  // text when the caller has nothing better.
+  const showUnavailable = (message) => {
+    S.dialog = { kind: 'error', focus: 'close', message: typeof message === 'string' ? message : '' }
     render()
   }
 
@@ -86,7 +88,7 @@ export default function StreamarrSheets(props) {
     g.episodeTitle = ep.title
     const found = await streamarrApi.streams({ imdb: imdbId, season: isTv() ? ep.season : undefined, episode: isTv() ? ep.episode : undefined, title, movie: !isTv(), tmdbId }).catch(() => null)
     if (!alive || S.dialog !== g) return
-    if (!found || !Array.isArray(found.streams)) return showUnavailable()
+    if (!found || !Array.isArray(found.streams)) return showUnavailable(streamarrApi.errorMessage())
     const list = found.streams
     if (!list.length) {
       g.state = 'empty'
@@ -117,18 +119,34 @@ export default function StreamarrSheets(props) {
     g.focus = 'cancel'
     render()
     const stream = (g.raw || [])[index] || {}
-    const result = await streamarrApi.play({
+    // Play starts in the background and returns at once; the sheet then polls until the stream
+    // has buffered enough, showing live stats, so a slow torrent no longer hits the request
+    // timeout. Cancel (the sheet closing or moving on) stops the wait.
+    g.progress = ''
+    const result = await streamarrApi.playAndWait({
       imdb: imdbId, tvdbId, season: isTv() ? g.season : undefined, episode: isTv() ? g.episode : undefined, title, tmdbId,
       infoHash: stream && (stream.infoHash || stream.info_hash),
+      movie: !isTv(),
+    }, {
+      cancelled: () => !alive || S.dialog !== g,
+      onProgress: (st) => {
+        if (!alive || S.dialog !== g) return
+        g.progress = streamarrApi.progressNote(st)
+        render()
+      },
     }).catch(() => null)
     S.busy = false
     if (!alive || S.dialog !== g) return
     const streamUrl = result && (result.stream_url || result.url)
-    const jellyfinItemId = result && result.jellyfin_item_id
-    if (!result || (!streamUrl && !(result.source === 'library' && jellyfinItemId))) return showUnavailable()
+    const jellyfinItemId = result && (result.jellyfin_item_id || (result.playback && result.playback.item_id))
+    if (result && result.already_owned && !jellyfinItemId) {
+      toast($L('Already in your library'))
+      return done()
+    }
+    if (!result || (!streamUrl && !jellyfinItemId)) return showUnavailable(streamarrApi.errorMessage())
     const refresh = props.onStreamarrRefresh
     try {
-      if (result.source === 'library' && jellyfinItemId) {
+      if (!streamUrl && jellyfinItemId) {
         router.to(`/player/${jellyfinItemId}`)
       } else {
         const raw = g.raw || []
@@ -182,7 +200,7 @@ export default function StreamarrSheets(props) {
     if (g && g.kind === 'error') {
       b = coreAlert({
         t, title: $L('Streamarr unavailable'),
-        message: $L('Streamarr could not be reached. Check that it is running and the Streamarr URL in Settings is right.'),
+        message: g.message || $L('Streamarr could not be reached. Check that it is running and the Streamarr URL in Settings is right.'),
         focusId, actions: [{ id: 'close', label: $L('Close') }],
       })
     } else if (g && g.kind === 'streams') {
@@ -190,7 +208,7 @@ export default function StreamarrSheets(props) {
       b = scrolled((scroll) =>
         streamDialog({
           t, focusId, scroll, clipBody: true,
-          s: { title: title || $L('Streamarr'), state: g.state, episodeLabel, streams: g.streams, canPlayBest: g.bestIndex >= 0 },
+          s: { title: title || $L('Streamarr'), state: g.state, episodeLabel, streams: g.streams, canPlayBest: g.bestIndex >= 0, progress: g.progress || '' },
         }),
       )
     }

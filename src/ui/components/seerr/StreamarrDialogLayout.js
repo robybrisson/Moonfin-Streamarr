@@ -172,7 +172,8 @@ const streamRow = (d, { id, row, x, y, w, stream, focusId, draw = true }) => {
 }
 
 // The stream-options sheet. s: { title, state ('loading', 'playing', 'list' or 'empty'),
-// episodeLabel, streams: [{ label, detail, isBest }], canPlayBest }.
+// episodeLabel, streams: [{ label, detail, isBest }], canPlayBest, progress (live buffering
+// stats while 'playing') }.
 //
 // The body runs twice per render: once to measure (no view — advance y, draw nothing) and
 // once to draw. A series can return hundreds of streams, and laying all of them out twice per
@@ -212,6 +213,7 @@ export const streamDialog = ({ t, s, focusId, scroll, clipBody }) => coreDialog(
     } else if (s.state === 'playing') {
       y += spinnerBox(d, x, y, w, !measuring && onScreen(y - by, SPINNER_H))
       drawNote($L('Starting stream…'))
+      if (s.progress) drawNote(s.progress)
       y += dp(20)
       drawButtons([{ id: 'cancel', label: $L('Cancel') }])
     } else if (s.state === 'empty') {

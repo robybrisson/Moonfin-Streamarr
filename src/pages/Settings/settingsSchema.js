@@ -8,6 +8,7 @@ import {ratingKey} from '../../utils/ratingSources.js';
 import {effectivePersonalRatingIntervals, fractionalRatings, normalizeRatingStyle} from '../../utils/personalRating.js';
 import {retrySubtitleFont, subtitleFontFailed} from '../../services/subtitleFonts.js';
 import {toggleHideWatched} from '../../utils/hideWatchedRecentRows.js';
+import {baseUrl as streamarrBaseUrl, configuredBaseUrl as configuredStreamarrUrl} from '../../services/streamarrApi.js';
 import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
 import {smoothScrollingFor} from '../../utils/perfTier.js';
 import {notificationChoicesKept} from '../../services/notificationPrefs.js';
@@ -129,6 +130,14 @@ import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyle
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
 import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
 import {activeHasTree, detailSettingsStyle, drawnBarStyle} from '../../state/themeTrees.js';
+
+// The Streamarr address in use: the typed one, or "Auto: <derived>" from the Jellyfin host.
+const streamarrInUse = (typedValue) => {
+	const typed = configuredStreamarrUrl(typedValue);
+	if (typed) return typed;
+	const auto = streamarrBaseUrl();
+	return auto ? $L('Auto: {url}').replace('{url}', auto) : $L('Auto (Jellyfin host, port 8902)');
+};
 
 // Every settings screen as data. Settings.jsx draws it and the search index reads it, so a
 // row only has to be written once.
@@ -1345,7 +1354,8 @@ export const SETTINGS_SCHEMA = [
 					// an inputBlock with purpose 'url' saving to settings.streamarrBaseUrl,
 					// mirroring CUSTOM.moonbaseAddress.
 					{kind: KIND.CUSTOM, render: 'streamarrPanel'},
-					{kind: KIND.INFO, id: 'streamarrBaseUrl', label: () => $L('Streamarr URL'), value: (ctx) => ctx.settings.streamarrBaseUrl || '', icon: 'link'}
+					{kind: KIND.CUSTOM, render: 'streamarrTokenPanel'},
+					{kind: KIND.INFO, id: 'streamarrBaseUrl', label: () => $L('Streamarr URL'), value: (ctx) => streamarrInUse(ctx.settings.streamarrBaseUrl), icon: 'link'}
 				]
 			},
 			{

@@ -205,6 +205,8 @@ export const raceLines = (race) => {
 		const bits = [name, `${Number(c.num_seeds) || 0} ${$L('seeds')}, ${Number(c.num_peers) || 0} ${$L('peers')}`, formatSpeed(c.dlspeed || 0) || '0 KB/s']
 		if (c.eta != null) bits.push(startsIn(Number(c.eta)))
 		else if (c.need != null) bits.push($L('no data yet'))
+		if (c.keeps_up === false) bits.push($L('too slow to keep playing'))
+		if (c.good === true) bits.push('✓')
 		lines.push(bits.join(' · '))
 	})
 	return lines

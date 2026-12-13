@@ -24,6 +24,7 @@ import { drawQrCode } from '../../../utils/qrCanvas.js'
 import { getRommAccount, startRommLink, unlinkRomm } from '../../../services/gamesApi.js'
 import { forgetPlexMoonbase, getPlexMoonbaseAddress, normalizeMoonbaseAddress, setPlexMoonbaseAddress } from '../../../services/plexMoonbase.js'
 import { plexMoonbaseUrl } from '../../../utils/plexUrls.js'
+import { baseUrl as streamarrBaseUrl, configuredBaseUrl as configuredStreamarrUrl } from '../../../services/streamarrApi.js'
 import { KIDS_PIN, clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMatches, registerFailedAttempt, tooManyAttempts } from '../../../utils/pinLockout.js'
 import { PIN_ACCEPTED, dropSignInPin, refreshSignInPin, signInPinChanges, signInPinFor, signInPinMessage, storeSignInPin, verifySignInPin } from '../../../utils/signInPin.js'
 import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/components/settings/blocks.js'
@@ -347,15 +348,15 @@ const seerrForm = (page) =>
   page._seerrForm || (page._seerrForm = { authType: 'jellyfin', username: '', password: '', submitting: false, message: '', error: '' })
 
 // Streamarr's base URL. Saved to settings when the keyboard closes; the Streamarr
-// client reads it live on every call, so no restart is needed. Empty falls back to
-// the default in defaultSettings.js.
+// client reads it live on every call, so no restart is needed. Empty auto-derives from
+// the Jellyfin host (:8902).
 CUSTOM.streamarrPanel = (page, row, ctx) => {
-  const st = page._streamarrPanel || (page._streamarrPanel = { address: settings.all().streamarrBaseUrl || '' })
+  const st = page._streamarrPanel || (page._streamarrPanel = { address: configuredStreamarrUrl(settings.all().streamarrBaseUrl) })
   return inputBlock('streamarr-address', {
     sid: 'setting-streamarrAddress',
     label: $L('Streamarr Address'),
     value: st.address,
-    placeholder: 'http://192.168.1.100:8902',
+    placeholder: streamarrBaseUrl() || 'http://192.168.1.100:8902',
     purpose: 'url',
     onLive: (value) => {
       st.address = value
@@ -365,6 +366,28 @@ CUSTOM.streamarrPanel = (page, row, ctx) => {
       const saved = String(value || '').trim().replace(/\/+$/, '')
       settings.set('streamarrBaseUrl', saved)
       st.address = saved
+      page.refresh()
+    },
+  })
+}
+
+// Streamarr's API token (its config's api_token). Stays on this device: settings sync skips it.
+CUSTOM.streamarrTokenPanel = (page, row, ctx) => {
+  const st = page._streamarrTokenPanel || (page._streamarrTokenPanel = { token: settings.all().streamarrToken || '' })
+  return inputBlock('streamarr-token', {
+    sid: 'setting-streamarrToken',
+    label: $L('Streamarr Token'),
+    value: st.token,
+    placeholder: $L('api_token from Streamarr config'),
+    secret: true,
+    onLive: (value) => {
+      st.token = value
+      page.refresh()
+    },
+    onDone: (value) => {
+      const saved = String(value || '').trim()
+      settings.set('streamarrToken', saved)
+      st.token = saved
       page.refresh()
     },
   })

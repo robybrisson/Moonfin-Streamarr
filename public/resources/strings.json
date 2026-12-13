@@ -3486,5 +3486,22 @@
     "Nobody answered. You can ask again later.": "Nobody answered. You can ask again later.",
     "The message didn't go through. Try again.": "The message didn't go through. Try again.",
     "Words on screen": "Words on screen",
-    "Almost done!": "Almost done!"
+    "Almost done!": "Almost done!",
+    "Starting next stream…": "Starting next stream…",
+    "Streamarr Token": "Streamarr Token",
+    "api_token from Streamarr config": "api_token from Streamarr config",
+    "Auto: {url}": "Auto: {url}",
+    "Auto (Jellyfin host, port 8902)": "Auto (Jellyfin host, port 8902)",
+    "Streamarr URL": "Streamarr URL",
+    "Streamarr could not be reached. Check that it is running and the Streamarr URL in Settings is right.": "Streamarr could not be reached. Check that it is running and the Streamarr URL in Settings is right.",
+    "No Streamarr address. Set the Streamarr URL in Settings.": "No Streamarr address. Set the Streamarr URL in Settings.",
+    "Streamarr rejected the token. Check the Streamarr token in Settings.": "Streamarr rejected the token. Check the Streamarr token in Settings.",
+    "Streamarr took too long to answer.": "Streamarr took too long to answer.",
+    "Streamarr could not be reached at {url}. Check that it is running and the Streamarr URL in Settings is right.": "Streamarr could not be reached at {url}. Check that it is running and the Streamarr URL in Settings is right.",
+    "Streamarr could not start this stream.": "Streamarr could not start this stream.",
+    "The stream did not start in time.": "The stream did not start in time.",
+    "{count} seeds": "{count} seeds",
+    "{size} buffered": "{size} buffered",
+    "Already in your library": "Already in your library",
+    "Streamarr": "Streamarr"
 }

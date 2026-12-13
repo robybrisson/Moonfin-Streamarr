@@ -39,7 +39,7 @@ import { cssShift, fontFor, uiFont } from '../../ui/text.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
-import { resolve as streamarrResolve, prefetch as streamarrPrefetch, status as streamarrStatus, play as streamarrPlay } from '../../services/streamarrApi.js'
+import { resolveAndWait as streamarrResolve, prefetch as streamarrPrefetch, status as streamarrStatus, playAndWait as streamarrPlay, errorMessage as streamarrErrorMessage, progressNote as streamarrProgressNote } from '../../services/streamarrApi.js'
 import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
@@ -1043,15 +1043,24 @@ export default function Player(props) {
       return
     }
     const next = st.streams[at]
-    s.streamarrTryNote = ''
+    s.streamarrTryNote = $L('Starting next stream…')
+    const itemId = my.item && my.item.Id
     try {
       const res = await streamarrPlay({
         infoHash: next.infoHash,
         imdb: st.imdbId,
         tvdbId: st.tvdbId,
+        tmdbId: st.tmdbId,
         season: st.season,
         episode: st.episode,
         title: st.seriesName || st.title,
+        movie: st.mediaType === 'movie',
+      }, {
+        cancelled: () => gone || !my.item || my.item.Id !== itemId,
+        onProgress: (status) => {
+          const note = streamarrProgressNote(status)
+          if (note && !gone) s.streamarrTryNote = note
+        },
       })
       if (gone) return
       const played = {
@@ -1065,6 +1074,7 @@ export default function Player(props) {
       }
       if (!played.url) {
         console.error('[player] try next stream gave no stream URL', res)
+        s.streamarrTryNote = streamarrErrorMessage()
         return
       }
       await stopSession(false)

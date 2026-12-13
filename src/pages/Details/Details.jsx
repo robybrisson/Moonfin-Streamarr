@@ -1039,9 +1039,9 @@ export default function Details(props) {
     // fetch that lands after the viewer moved on is dropped instead of repainting.
     m.shownSeason = number
     const tmdbId = m.seerr && m.seerr.mediaId
-    const inLibrary = (m.lists.seasons || []).some((x) => x.IndexNumber === number)
     m.virtualInfo = m.virtualInfo || {}
-    if (tmdbId && !inLibrary && number > 0 && !m.virtualInfo[number] && !m.virtualFetching?.[number]) {
+    // A library season is read too: the episodes it lacks show beside its own.
+    if (tmdbId && number > 0 && !m.virtualInfo[number] && !m.virtualFetching?.[number]) {
       if (m.virtualPending !== number) {
         if (m.virtualTimer) clearTimeout(m.virtualTimer)
         m.virtualPending = number
@@ -1117,6 +1117,8 @@ export default function Details(props) {
       if (t === 'BoxSet') return playFromList(untrack(tc).cells.filter((c) => c.kind === 'track').map((c) => c.item), it)
       return playFromList(t === 'Playlist' ? m.shownTracks : m.lists.albumTracks, it)
     }
+    // An episode the library doesn't hold streams through Streamarr on OK; holding it marks it watched.
+    if (it && it._virtual && it.Type === 'Episode' && m.seerr) return modal('openStreamarr', m.seerr, it)
     if (it && it._virtual) return onCellLong({ item: it, kind: 'card' })
     if (it && it._seerr && it._seerrRaw) return onSeerrCardSelect(it)
     if (cell.kind === 'episode' && t === 'Episode' && it.Id === m.item.Id) return playOwn(shouldResumeTarget(it))
@@ -1363,9 +1365,37 @@ export default function Details(props) {
     const library = new Map((L.seasons || []).map((x) => [x.IndexNumber, x]))
     const seasons = []
     const virtualEpisodes = []
+    const gapEpisodes = []
+    const today = new Date().toISOString().slice(0, 10)
     details.seasons.filter((x) => x.seasonNumber > 0).forEach((x) => {
       const n = x.seasonNumber
-      if (library.has(n)) { seasons.push(library.get(n)); return }
+      if (library.has(n)) {
+        seasons.push(library.get(n))
+        // Episodes Seerr lists that the library's season lacks, once they've aired
+        const held = new Set()
+        ;(L.seriesEpisodes || []).forEach((ep) => {
+          if (ep.ParentIndexNumber !== n || ep.IndexNumber == null) return
+          const last = ep.IndexNumberEnd != null && ep.IndexNumberEnd > ep.IndexNumber ? ep.IndexNumberEnd : ep.IndexNumber
+          for (let k = ep.IndexNumber; k <= last; k++) held.add(k)
+        })
+        ;((m.virtualInfo || {})[n] || []).forEach((ep) => {
+          const e = ep && ep.episodeNumber
+          const aired = String((ep && ep.airDate) || '').slice(0, 10)
+          if (!(e > 0) || held.has(e) || !aired || aired > today) return
+          gapEpisodes.push({
+            Id: `virtual-episode-${tmdbId}-${n}-${e}`, Type: 'Episode',
+            ParentIndexNumber: n, IndexNumber: e,
+            Name: ep.name || `Episode ${e}`,
+            Overview: ep.overview || '',
+            PremiereDate: aired,
+            RunTimeTicks: ep.runtime ? ep.runtime * 600000000 : 0,
+            _virtual: true, _tmdbId: tmdbId,
+            _externalPosterUrl: ep.stillPath ? seerrApi.getImageUrl(ep.stillPath, 'w500') : '',
+            UserData: { Played: virtualEpisodeWatched(map, tmdbId, n, e) },
+          })
+        })
+        return
+      }
       seasons.push({
         Id: `virtual-season-${tmdbId}-${n}`, Type: 'Season', IndexNumber: n,
         Name: x.name || `Season ${n}`, ChildCount: x.episodeCount || 0,
@@ -1391,7 +1421,18 @@ export default function Details(props) {
     })
     ;(L.seasons || []).forEach((x) => { if (!seasons.some((y) => y.IndexNumber === x.IndexNumber)) seasons.push(x) })
     seasons.sort((a, b) => a.IndexNumber - b.IndexNumber)
-    return { ...L, seasons, seriesEpisodes: (L.seriesEpisodes || []).concat(virtualEpisodes) }
+    // Each gap episode goes in before the first of its season's episodes numbered after it
+    const run = (L.seriesEpisodes || []).slice()
+    gapEpisodes.forEach((gap) => {
+      let at = run.findIndex((ep) => ep.ParentIndexNumber === gap.ParentIndexNumber && ep.IndexNumber > gap.IndexNumber)
+      if (at < 0) {
+        let lastOfSeason = -1
+        run.forEach((ep, i) => { if (ep.ParentIndexNumber === gap.ParentIndexNumber) lastOfSeason = i })
+        at = lastOfSeason < 0 ? run.length : lastOfSeason + 1
+      }
+      run.splice(at, 0, gap)
+    })
+    return { ...L, seasons, seriesEpisodes: run.concat(virtualEpisodes) }
   }
   const onSeasonLong = (number, onSelectSeason) => {
     const seasons = (mergedLists(m.lists).seasons || []).filter((x) => x.IndexNumber != null)

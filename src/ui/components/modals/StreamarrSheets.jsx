@@ -41,7 +41,9 @@ export default function StreamarrSheets(props) {
   const imdbId = overlay.imdbId || externalIds.imdbId || (item.ProviderIds && item.ProviderIds.Imdb) || item._seerrImdbId || null
   const tvdbId = media.tvdbId != null ? media.tvdbId : externalIds.tvdbId != null ? externalIds.tvdbId : item.ProviderIds && item.ProviderIds.Tvdb != null ? Number(item.ProviderIds.Tvdb) : null
   const tmdbId = overlay.mediaId || null
-  const title = item.Name || details.title || details.name || null
+  // An episode searches by its show's name, not its own
+  const isEpisodeItem = item.Type === 'Episode' && item.ParentIndexNumber > 0 && item.IndexNumber > 0
+  const title = (isEpisodeItem ? item.SeriesName || details.name || details.title : item.Name || details.title || details.name) || null
 
   const done = () => {
     S.dialog = null
@@ -62,6 +64,8 @@ export default function StreamarrSheets(props) {
   const pickEpisode = async () => {
     const fallback = { season: 1, episode: 1, title: null }
     if (!isTv()) return fallback
+    // Opened on an episode: that one
+    if (isEpisodeItem) return { season: item.ParentIndexNumber, episode: item.IndexNumber, title: item.Name || null }
     if (!tvdbId) return fallback
     const list = await streamarrApi.episodes(tvdbId).catch(() => null)
     if (!Array.isArray(list) || !list.length) return fallback

@@ -44,8 +44,9 @@ export const withWhiteLogos = async (items) => {
 
 // A Seerr row's cards with the fork's changes: Indiearr titles merged into the series rows (the
 // YouTube tile on Networks) and white logos on Networks/Studios.
-export const withForkSeerrItems = async (cfg, items) => {
-  let merged = await withIndieMerged(cfg, items).catch(() => items)
+// `indie: false` (the Seerr Discover page, whose cards can't open Indiearr titles) keeps only the logos.
+export const withForkSeerrItems = async (cfg, items, { indie = true } = {}) => {
+  let merged = indie ? await withIndieMerged(cfg, items).catch(() => items) : items
   if (cfg.type === 'studio' || cfg.type === 'network') merged = await withWhiteLogos(merged).catch(() => merged)
   return merged
 }

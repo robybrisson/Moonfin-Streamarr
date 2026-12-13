@@ -72,14 +72,14 @@ export const shapeRows = (rows, s, rt, lookOf, { compact = false } = {}) =>
     const st = rowSettings(s, rt, id)
     const L = lookOf(st)
     const kept = shapedRows.get(r)
-    if (kept && kept.look === L) return kept.row
+    if (kept && kept.look === L && kept.compact === compact) return kept.row // streamarr-fork
     const tiles = r.isTileRow || r.isGameRow
     const watching = r.isWatchingNowRow
     const row = tiles ? shapeTileRow(r, L, st) : watching ? shapeWatchingRow(r, L, st) : r.isPlaceholder ? { ...r, cards: [], seeAll: null } : shapeRow(compact ? { ...r, compact: true } : r, L, st) // streamarr-fork
     row.box = tiles ? tileRowBox(row, st) : watching ? watchingRowBox(row, L) : rowBox(row, L, st)
     row.look = L
     row.band = showsBand(rt, id)
-    shapedRows.set(r, { look: L, row })
+    shapedRows.set(r, { look: L, compact, row }) // streamarr-fork
     return row
   })
 

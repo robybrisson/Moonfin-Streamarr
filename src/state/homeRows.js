@@ -612,7 +612,8 @@ const loadSeerr = async (ctx, section) => {
   const type = cfg.cardType === 'portrait' ? 'poster' : cfg.cardType === 'logo' ? 'logo' : 'landscape'
   // streamarr-fork: Indiearr titles merged in, white Networks/Studios logos. A row Indiearr
   // merged into keeps its first page only, so the merged titles don't drop out as it pages.
-  const items = await withForkSeerrItems(cfg, got.items)
+  // Discover's own rows (withoutDiscover) skip the Indiearr merge.
+  const items = await withForkSeerrItems(cfg, got.items, { indie: !ctx.withoutDiscover })
   const r = row(section.id, cfg.title, items, type, { isSeerrRow: true, isTileRow: tiles })
   return [got.readHead && !hasIndieItems(items) ? pageable(r, got.result, ROW_LIMIT, got.readHead) : r]
 }

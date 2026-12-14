@@ -336,7 +336,8 @@ export default function Nouveau(props) {
     groups.forEach((_, n) => numbers.push(n))
     // The Next Up switch is Classic's and Modern's, so this reads the list it leaves alone.
     const nextUp = (L.nextUp || [])[0]
-    const activeSeason = effectiveSeason(numbers, m.picked, nextUp && nextUp.ParentIndexNumber)
+    const startAt = L.startAt || nextUp
+    const activeSeason = effectiveSeason(numbers, m.picked, startAt && startAt.ParentIndexNumber)
     p.pickSeason(activeSeason)
     const seasonTabs = seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label }))
 

@@ -101,6 +101,7 @@ export default function Episodes(props) {
         m.startKey = null
         m.startId = null
         m.openedIn = null
+        m.startFor = null
         setCur(0)
         setScroll(0)
         setBarScroll(0)
@@ -114,6 +115,13 @@ export default function Episodes(props) {
       const numbers = Array.from(groups.keys())
       // The rail opens on the page's own episode, or on a series the one up next, in its season.
       const startEp = it.Type === 'Episode' ? it : it.Type === 'Series' ? d.nextUp : null
+      // Seerr's seasons land after the first draw and can move the start to an episode not
+      // downloaded yet; until the viewer picks a season or enters the episodes, the rail follows it.
+      if (startEp && m.startFor && m.startFor !== startEp.Id && m.picked == null && !m.lastPart) {
+        m.openedIn = null
+        m.startId = null
+      }
+      if (startEp) m.startFor = startEp.Id
       const arrivedIn = m.openedIn != null ? m.openedIn : startEp ? startEp.ParentIndexNumber : undefined
       const season = effectiveSeason(numbers, m.picked, arrivedIn)
       if (props.onSeasonShown) props.onSeasonShown(season)

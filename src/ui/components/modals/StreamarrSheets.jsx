@@ -41,7 +41,9 @@ export default function StreamarrSheets(props) {
   const imdbId = overlay.imdbId || externalIds.imdbId || (item.ProviderIds && item.ProviderIds.Imdb) || item._seerrImdbId || null
   const tvdbId = media.tvdbId != null ? media.tvdbId : externalIds.tvdbId != null ? externalIds.tvdbId : item.ProviderIds && item.ProviderIds.Tvdb != null ? Number(item.ProviderIds.Tvdb) : null
   const tmdbId = overlay.mediaId || null
-  const title = item.Name || details.title || details.name || null
+  // An episode searches by its show's name, not its own
+  const isEpisodeItem = item.Type === 'Episode' && item.ParentIndexNumber > 0 && item.IndexNumber > 0
+  const title = (isEpisodeItem ? item.SeriesName || details.name || details.title : item.Name || details.title || details.name) || null
 
   const done = () => {
     S.dialog = null
@@ -62,6 +64,8 @@ export default function StreamarrSheets(props) {
   const pickEpisode = async () => {
     const fallback = { season: 1, episode: 1, title: null }
     if (!isTv()) return fallback
+    // Opened on an episode: that one
+    if (isEpisodeItem) return { season: item.ParentIndexNumber, episode: item.IndexNumber, title: item.Name || null }
     if (!tvdbId) return fallback
     const list = await streamarrApi.episodes(tvdbId).catch(() => null)
     if (!Array.isArray(list) || !list.length) return fallback
@@ -274,13 +278,20 @@ export default function StreamarrSheets(props) {
         message: g.message || $L('Streamarr could not be reached. Check that it is running and the Streamarr URL in Settings is right.'),
         focusId, actions: [{ id: 'close', label: $L('Close') }],
       })
-    } else if (g && g.kind === 'streams' && g.state === 'raceFailed') {
-      // Moonfin's own alert, as for Cancel Request: Try again (focused), pick one by hand, or
-      // close; left/right moves between them.
+    } else if (g && g.kind === 'streams' && (g.state === 'raceFailed' || g.state === 'empty')) {
+      // Nothing to play: Moonfin's own alert (title, message, text buttons along the bottom),
+      // where only the focused button is highlighted, rather than the sheet with a filled button.
+      const episodeLabel = isTv() && g.season ? `S${pad2(g.season)}E${pad2(g.episode)}` : ''
+      const what = [title, episodeLabel].filter(Boolean).join(' ')
+      const failed = g.state === 'raceFailed'
+      const why = failed ? g.reason || $L('None of the streams started in time.') : isTv() ? $L('No streams found for this episode.') : $L('No streams found for this title.')
       b = coreAlert({
-        t, title: $L('No stream ready to play'),
-        message: g.reason || $L('Streamarr could not start this stream.'),
-        focusId, actions: [{ id: 'close', label: $L('Close') }, { id: 'chooseStream', label: $L('Choose a stream') }, { id: 'raceAgain', label: $L('Try again') }],
+        t, focusId,
+        title: failed ? $L('No stream started') : $L('No streams found'),
+        message: what ? `${what}: ${why}` : why,
+        actions: failed
+          ? [{ id: 'close', label: $L('Close') }, { id: 'raceAgain', label: $L('Try again') }, { id: 'chooseStream', label: $L('Choose a stream') }]
+          : [{ id: 'close', label: $L('Close') }],
       })
     } else if (g && g.kind === 'streams') {
       const episodeLabel = isTv() && g.season ? `S${pad2(g.season)}E${pad2(g.episode)}${g.episodeTitle ? ` — ${g.episodeTitle}` : ''}` : ''

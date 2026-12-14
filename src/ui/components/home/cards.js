@@ -13,10 +13,13 @@ import { normalizeServerUrl } from '../../../utils/serverUrl.js'
 import { fontFor, textWidth } from '../../text.js'
 import { theme } from '../../theme.js'
 import { luminance } from './posterLabels.js'
-import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics, compactPosterSize, COMPACT_CARD_GAP } from './modernCardLayout.js'
+import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics } from './modernCardLayout.js'
+import { compactPosterSize, COMPACT_CARD_GAP } from '../../../streamarr/compactRows.js' // streamarr-fork
 import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowPeek.js'
 import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
+import { typeBadge } from '../seerr/look.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
+import { libraryTile } from '../../../utils/libraryLook.js'
 
 const formatRuntime = (ticks) => {
   if (!isFinite(ticks) || ticks <= 0) return ''
@@ -144,6 +147,15 @@ export const animeOf = (it, s, serverUrl) => {
   return null
 }
 
+// Whether a row's outside titles wear their MOVIE or SERIES pill under mediaTypeBadgeBehavior.
+// With Mixed Rows Only they show only on a row holding both a movie and a show.
+export const showsMediaTypeBadges = (behavior, items) => {
+  if (behavior === 'never') return false
+  if (behavior !== 'mixedRowsOnly') return true
+  const outside = (items || []).filter(isUnownedSeerrTitle)
+  return outside.some((it) => it._seerrMediaType === 'movie') && outside.some((it) => it._seerrMediaType === 'tv')
+}
+
 const overviewOf = (it) => {
   if (['Movie', 'Series', 'Episode'].indexOf(it.Type) < 0) return ''
   const raw = typeof it.Overview === 'string' ? it.Overview.trim() : ''
@@ -155,22 +167,26 @@ const overviewOf = (it) => {
 // is handed to a component as a prop.
 export const withRaw = (card, it) => Object.defineProperty(card, 'raw', { value: it, enumerable: false, writable: true })
 
-// One card of a Modern or Carousel row. `compact` (Home and library rows only) runs the card one
+// A small copy of a library's art for the server to blur, or the art itself when it isn't the server's.
+const blurredArt = (url) => (/\/Items\/[^/?]+\/Images\//.test(url) ? url.replace(/([?&])maxHeight=\d+/, '$1maxHeight=90') + '&blur=6' : url)
+
+// One card of a Modern or Carousel row. streamarr-fork: `compact` (Home and library rows only) runs the card one
 // poster step smaller with the tighter gap, so more fits per row; Seerr's rows never pass it.
-export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount, showServerBadge = false, posterLabels = true, compact = false }) => {
+export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount, showServerBadge = false, posterLabels = true, typeBadges = false, compact = false }) => {
   const serverUrl = it._serverUrl || getServerUrl()
   const isStatic = isStaticLibraryCard(rowKey === 'library-tiles', s)
   const isSquare = it.Type === 'MusicAlbum' || it.Type === 'Audio'
   const isGenre = it.Type === 'Genre' || it.Type === 'MusicGenre'
-  const m = modernCardMetrics({ posterSize: compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize, isSquareItem: isSquare, isStatic })
+  const m = modernCardMetrics({ posterSize: compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize, isSquareItem: isSquare, isStatic }) // streamarr-fork
   const seerrWide = isUnownedSeerrTitle(it) ? seerrWideArtUrl(it) || seerrThumbUrl(it) : null
   const opts = { itemServerUrl: serverUrl, isStaticMyMedia: isStatic, useSeriesThumbnails: s.useSeriesThumbnails }
   const rest = modernCardImageUrl(it, false, opts) || ''
   const wide = modernCardImageUrl(it, true, { ...opts, seerrWide }) || ''
+  const myMedia = rowKey === 'library-tiles'
   const metadata = [it._calendarDate && it.Subtitle, metadataLine(it)].filter(Boolean).join(' • ')
   const overview = overviewOf(it)
   const expands =
-    s.cardFocusZoom !== false &&
+    s.cardFocusZoom !== false && // streamarr-fork
     !isStatic &&
     !isSquare &&
     (!!(metadata || it.CommunityRating || overview) || it.Type === 'Genre' || it.Type === 'CollectionFolder' || !!it.isLibraryTile || it._external === true || it._seerr === true)
@@ -192,6 +208,10 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
     fit: isLiveTvProgram(it) && it.PrimaryImageAspectRatio > 1,
     // A card that grows keeps its poster until the wide art is in.
     waits: expands && !!rest && !!wide && wide !== rest,
+    // A My Media poster with wide art shows it across the middle over a blurred copy, and a
+    // library with no art gets a tile drawn from its type.
+    band: myMedia && !isStatic && rest && it.PrimaryImageAspectRatio >= 1 ? blurredArt(rest) : '',
+    tile: myMedia && !rest ? libraryTile(it) : null,
     expands,
     genre: isGenre ? (it.Name || '').toUpperCase() : '',
     placeholder: rest ? '' : it.Type === 'Person' ? 'person' : carousel && !isGenre ? 'blank' : 'name',
@@ -206,13 +226,14 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
     overviewFont: fontFor(overview),
     ...ind,
     ...corner(it, s, showServerBadge, ind, { modern: true }),
+    typeBadge: typeBadges && isUnownedSeerrTitle(it) ? typeBadge(it._seerrMediaType) : null,
     labelsId: labelsIdOf(it, s, serverUrl, posterLabels),
     anime: animeOf(it, s, serverUrl),
   }, it)
 }
 
 // One card of a Classic row, sized by its shape and the row's image type.
-export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideCount, showServerBadge = false, plain = false, seerrSeason = null, posterLabels = true, scale = 1 }) => {
+export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideCount, showServerBadge = false, plain = false, seerrSeason = null, posterLabels = true, typeBadges = false, scale = 1 }) => {
   const serverUrl = it._serverUrl || getServerUrl()
   const type = imageType || 'poster'
   const artItem = (it.Type === 'Genre' && it._representative) || it
@@ -306,6 +327,7 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
     seerrLeft: seerrBadgeStyle(s) === 'badge' ? SEERR_DOTS[seerrSeason] || '' : '',
     ...ind,
     ...corner(it, s, showServerBadge, ind, { season: seerrSeason }),
+    typeBadge: typeBadges && isUnownedSeerrTitle(it) ? typeBadge(it._seerrMediaType) : null,
     labelsId: labelsIdOf(it, s, serverUrl, posterLabels),
     anime: animeOf(it, s, serverUrl),
   }, it)
@@ -321,71 +343,47 @@ export const placeCards = (cards, gap = 24) => {
   return cards
 }
 
-// Wide art that has already come in, so a card focused after its art arrived opens straight away.
-const ART_MEMORY = 200
-const loadedArt = []
-const loadedSet = {}
-const warming = {}
-export const artLoaded = (url) => !!loadedSet[url]
-export const noteArt = (url) => {
-  if (!url || loadedSet[url]) return
-  loadedSet[url] = true
-  loadedArt.push(url)
-  if (loadedArt.length > ART_MEMORY) delete loadedSet[loadedArt.shift()]
-}
-// The cards beside the focused one fetch their wide art ahead, so moving along a row opens each one at once.
-export const warmArt = (url) => {
-  if (!url || loadedSet[url] || warming[url] || typeof Image === 'undefined') return
-  warming[url] = true
-  const img = new Image()
-  img.onload = () => {
-    delete warming[url]
-    noteArt(url)
-  }
-  img.onerror = () => delete warming[url]
-  img.src = url
-}
-
 // The cards a row draws in the current look, and the See All card a library's row ends in.
-// `row.compact` (set by Home and by the Library's Row) runs the row one poster step smaller with
+// streamarr-fork: `row.compact` (set by Home and by the Library's Row) runs the row one poster step smaller with
 // the tighter gap; every other caller — Seerr's rows, Details tabs — leaves it off and is
 // untouched. The flag rides on the returned row so rowBox sizes the lane to match.
 export const shapeRow = (row, look, s) => {
   // Every row but Seerr's, the online recommendations and Genres gets the poster labels.
   const posterLabels = !row.isSeerrRow && !row.isOnlineRecoRow && !row.isGenreRow
-  const opts = { s, rowKey: row.key, hideProgress: look.hideProgress, hideCount: look.hideCount, plain: !!look.plain, posterLabels }
-  const compact = !!row.compact
-  const gap = compact ? COMPACT_CARD_GAP : 24
+  const typeBadges = showsMediaTypeBadges(s.mediaTypeBadgeBehavior, row.items)
+  const opts = { s, rowKey: row.key, hideProgress: look.hideProgress, hideCount: look.hideCount, plain: !!look.plain, posterLabels, typeBadges }
+  const compact = !!row.compact // streamarr-fork
+  const gap = compact ? COMPACT_CARD_GAP : 24 // streamarr-fork
   const type = rowCardType(row, s)
   const cardType = type === 'poster' ? 'portrait' : type
   let cards
   let seeAll = null
   // A library's, a collection's or a calendar's row ends in a See All card.
-  // Recently Added rows scroll a full row newest-to-oldest; no See All card after a few titles.
+  // streamarr-fork: Recently Added rows scroll a full row newest-to-oldest; no See All card after a few titles.
   const seesAll = !!(row.collection || row.seeAllCalendar)
   if (look.style === 'classic' || row.forceClassic) {
     // Rows off Home keep poster art. A compact row reads its sizes off the stepped-down setting.
-    const cs = compact ? { ...s, homeRowsPosterSize: compactPosterSize(s.homeRowsPosterSize) } : s
+    const cs = compact ? { ...s, homeRowsPosterSize: compactPosterSize(s.homeRowsPosterSize) } : s // streamarr-fork
     const imageType = look.plain ? 'poster' : rowImageType(row, s)
-    cards = row.items.map((it, i) => classicCard(it, i, { ...opts, s: cs, cardType, imageType }))
+    cards = row.items.map((it, i) => classicCard(it, i, { ...opts, s: cs, cardType, imageType })) // streamarr-fork
     if (seesAll) {
-      const size = classicCardSize(classicShape(cardType, imageType), cs.homeRowsPosterSize)
+      const size = classicCardSize(classicShape(cardType, imageType), cs.homeRowsPosterSize) // streamarr-fork
       seeAll = { w: size.width, h: size.height }
     }
   } else {
     // My Media, music and the Live TV tiles keep plain Modern cards in a Carousel look.
     const carousel = look.style === 'carousel' && isCarouselRow(row, s) && !row.isTileRow
-    cards = row.items.map((it, i) => modernCard(it, i, { ...opts, carousel, compact }))
+    cards = row.items.map((it, i) => modernCard(it, i, { ...opts, carousel, compact })) // streamarr-fork
     if (seesAll) {
-      const m = modernCardMetrics({ posterSize: compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize })
+      const m = modernCardMetrics({ posterSize: compact ? compactPosterSize(s.homeRowsPosterSize) : s.homeRowsPosterSize }) // streamarr-fork
       seeAll = { w: m.cardWidth, h: m.imageHeight }
     }
   }
-  placeCards(cards, gap)
+  placeCards(cards, gap) // streamarr-fork
   const last = cards[cards.length - 1]
   if (seeAll && last) {
-    seeAll.x = last.x + last.w + gap
+    seeAll.x = last.x + last.w + gap // streamarr-fork
     seeAll.icon = row.seeAllCalendar && !row.collection && !row.library ? 'icons/home_calendar_month.webp' : 'icons/home_grid_view_rounded.webp'
   }
-  return { ...row, cards, seeAll: seeAll && last ? seeAll : null, compact }
+  return { ...row, cards, seeAll: seeAll && last ? seeAll : null, compact } // streamarr-fork
 }

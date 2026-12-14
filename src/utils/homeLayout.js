@@ -5,6 +5,7 @@
 // disabled rows and plugin rows with it.
 
 import {PICK_SOURCES, isPickedRow, isSeerrSliderRow, isServerSectionRow, makePickedRow, makeSeerrSliderRow} from './pickedRows';
+import {forkDefaultHomeRows} from '../streamarr/defaultsFork'; // streamarr-fork
 
 const official = (id, title, listname, mediatype) => (
 	{id, title, source: 'mdblist', type: 'list', params: {username: 'official', listname, mediatype}}
@@ -37,7 +38,8 @@ export const CHART_ROWS = [
 	service('tmdb_paramount_plus', 'Paramount+', 'provider_paramount_plus')
 ];
 
-export const DEFAULT_HOME_ROWS = [
+// streamarr-fork: forkDefaultHomeRows turns the Seerr Discover rows on and adds New Movies/Series.
+export const DEFAULT_HOME_ROWS = forkDefaultHomeRows([
 	{id: 'resume', name: 'Continue Watching', enabled: true, order: 0},
 	{id: 'nextup', name: 'Next Up', enabled: true, order: 1},
 	{id: 'latest-media', name: 'Recently Added Media', enabled: true, order: 2},
@@ -74,17 +76,15 @@ export const DEFAULT_HOME_ROWS = [
 	{id: 'seerr_shortcuts', name: 'Seerr Browse', enabled: false, order: 34},
 	{id: 'seerr_recent_requests', name: 'Recent Requests', enabled: false, order: 35},
 	{id: 'seerr_recently_added', name: 'Recently Added', enabled: false, order: 36},
-	{id: 'seerr_trending', name: 'Trending Now', enabled: true, order: 37},
-	{id: 'seerr_new_movies', name: 'New Movies', enabled: true, order: 37.1},
-	{id: 'seerr_new_series', name: 'New Series', enabled: true, order: 37.2},
-	{id: 'seerr_popular_movies', name: 'Popular Movies', enabled: true, order: 38},
-	{id: 'seerr_popular_series', name: 'Popular TV Shows', enabled: true, order: 39},
-	{id: 'seerr_upcoming_movies', name: 'Upcoming Movies', enabled: true, order: 40},
-	{id: 'seerr_upcoming_series', name: 'Upcoming TV Shows', enabled: true, order: 41},
-	{id: 'seerr_movie_genres', name: 'Browse Movies by Genre', enabled: true, order: 42},
-	{id: 'seerr_series_genres', name: 'Browse TV by Genre', enabled: true, order: 43},
-	{id: 'seerr_studios', name: 'Browse by Studio', enabled: true, order: 44},
-	{id: 'seerr_networks', name: 'Browse by Network', enabled: true, order: 45},
+	{id: 'seerr_trending', name: 'Trending Now', enabled: false, order: 37},
+	{id: 'seerr_popular_movies', name: 'Popular Movies', enabled: false, order: 38},
+	{id: 'seerr_popular_series', name: 'Popular TV Shows', enabled: false, order: 39},
+	{id: 'seerr_upcoming_movies', name: 'Upcoming Movies', enabled: false, order: 40},
+	{id: 'seerr_upcoming_series', name: 'Upcoming TV Shows', enabled: false, order: 41},
+	{id: 'seerr_movie_genres', name: 'Browse Movies by Genre', enabled: false, order: 42},
+	{id: 'seerr_series_genres', name: 'Browse TV by Genre', enabled: false, order: 43},
+	{id: 'seerr_studios', name: 'Browse by Studio', enabled: false, order: 44},
+	{id: 'seerr_networks', name: 'Browse by Network', enabled: false, order: 45},
 	{id: 'tmdb_popular_movies', name: 'TMDB Popular Movies', enabled: false, order: 46},
 	{id: 'tmdb_top_rated_movies', name: 'TMDB Top Rated Movies', enabled: false, order: 47},
 	{id: 'tmdb_now_playing_movies', name: 'TMDB Now Playing Movies', enabled: false, order: 48},
@@ -109,7 +109,7 @@ export const DEFAULT_HOME_ROWS = [
 	{id: 'onnow', name: 'On Now', enabled: false, order: 65},
 	{id: 'mdblist_watching_now', name: 'Watching on MDBList', enabled: false, order: 66},
 	...CHART_ROWS.map((row, index) => ({id: row.id, name: row.title, enabled: false, order: 67 + index}))
-];
+]);
 
 const TV_TO_SERVER_ROW = {
 	'latest-media': 'latestmedia',

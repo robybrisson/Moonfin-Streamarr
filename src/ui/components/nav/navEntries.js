@@ -10,28 +10,10 @@ import { goHome } from '../library/goHome.js'
 import { browseRefresh } from '../../../state/browseCache.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
-import { isStreamarrLibrary } from '../../../utils/streamarrLibrary.js'
-import { isGameLibrary } from '../../../utils/gameLibrary.js'
+import { isStreamarrLibrary } from '../../../utils/streamarrLibrary.js' // streamarr-fork
+import { libraryIcon } from '../../../utils/libraryLook.js'
 import { isInGroup, state as partyState } from '../../../state/watchParty.js'
 import { friendsState } from './friends.js'
-
-const ICON_BY_COLLECTION_TYPE = {
-  movies: 'movie_rounded',
-  tvshows: 'tv_rounded',
-  music: 'music_note_rounded',
-  books: 'menu_book_rounded',
-  audiobooks: 'menu_book_rounded',
-  livetv: 'live_tv_rounded',
-  homevideos: 'photo_library_rounded',
-  photos: 'photo_library_rounded',
-  boxsets: 'collections_bookmark_rounded',
-  playlists: 'playlist_play_rounded',
-}
-
-const libraryIcon = (lib) => {
-  if (isGameLibrary(lib.Id, lib.CollectionType, lib.Name)) return 'icons/nav_sports_esports.webp'
-  return `icons/nav_${ICON_BY_COLLECTION_TYPE[(lib.CollectionType || '').toLowerCase()] || 'video_library_rounded'}.webp`
-}
 
 // `store` is read so a computed that calls this re-runs when the libraries, Seerr or the settings
 // change, and `friendsTick` is a count the style bumps on onFriendsChange, so the Friends button
@@ -44,15 +26,15 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
   const hasLiveTv = libraries.some(isLiveTvLibrary)
   const showLiveTv = !kids && s.showLiveTvButton !== false && hasLiveTv
   // The Streamarr library stays for the web picker on PC, but it never shows in Moonfin's nav.
-  const navLibraries = librariesForNav(libraries, showLiveTv, { hideLiveTv: kids }).filter((lib) => !isStreamarrLibrary(lib))
+  const navLibraries = librariesForNav(libraries, showLiveTv, { hideLiveTv: kids }).filter((lib) => !isStreamarrLibrary(lib)) // streamarr-fork
   const friends = friendsTick >= 0 ? friendsState() : { social: false, badge: 0 }
   return {
-    // Hard-hidden in the fork: Seerr is a source, not a screen; no Surprise Me.
-    showShuffle: false,
+    // streamarr-fork: hard-hidden in the fork: Seerr is a source, not a screen; no Surprise Me.
+    showShuffle: false, // streamarr-fork
     showGenres: s.showGenresButton !== false,
     showFavorites: s.showFavoritesButton !== false,
     showLiveTv,
-    showSeerr: false,
+    showSeerr: false, // streamarr-fork
     showCalendar: !kids && s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
     showSyncPlay: !kids && s.syncplayEnabled !== false && s.showSyncPlayButton !== false,
     navLibraries,

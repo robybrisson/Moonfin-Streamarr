@@ -68,8 +68,7 @@ import {
 } from './load.js'
 import { idleSeerr, loadSeerrOverlay } from './seerr.js'
 import { isSeerrOnlyItem } from '../../utils/seerrTarget.js'
-import * as seerrApi from '../../services/seerrApi.js'
-import { readVirtualWatched, virtualEpisodeWatched, virtualSeasonWatched } from '../../utils/virtualWatched.js'
+import { createDetailsStreamarr } from '../../streamarr/detailsStreamarr.js' // streamarr-fork
 import { seerrPersonCards } from './seerrPersonCredits.js'
 import { copyKey } from '../../utils/mergedCopies.js'
 import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
@@ -184,6 +183,7 @@ export default function Details(props) {
   // The record is asked for before the page builds, which takes a TV a few hundred ms of its own.
   let early = props.mediatype ? null : { id: props.id, rec: loadRecord(props.id, props.card, props.server) }
   const modal = (name, ...args) => (modals && modals[name] ? modals[name](...args) : undefined)
+  const streamarrDetails = createDetailsStreamarr({ m, store, modal, paintSoon: () => paintSoon() }) // streamarr-fork
   const settings = () => kidsModeSettings(all())
 
   // Which style draws this item (screenPick.js). Before the record loads, the route's type picks it,
@@ -476,7 +476,7 @@ export default function Details(props) {
       .catch(() => null)
   }
   const loadUpcoming = (item) => {
-    if (item.Type !== 'Series' && item.Type !== 'Season') return Promise.resolve('')
+    if (item.Type !== 'Series') return Promise.resolve('')
     return fetchUpcomingEpisode({ item, settings: settings(), serverUrl: m.srv, serverToken: m.token })
       .then((res) => formatUpcomingEpisode(res) || '')
       .catch(() => '')
@@ -698,6 +698,7 @@ export default function Details(props) {
           officialRating: it.OfficialRating || '',
           runtime,
           endsAt,
+          // streamarr-fork: count Seerr's seasons too
           seasonCount: Math.max(it.ChildCount || 0, L.seasons.length || 0, (m.seerr && m.seerr.details && m.seerr.details.numberOfSeasons) || 0),
           genres: it.Genres || [],
           episodes: L.episodes,
@@ -755,6 +756,7 @@ export default function Details(props) {
       setScrim('')
       setBackdropShade('#00000000')
       sty.paint({
+        // streamarr-fork: lists: mergedLists(L) adds Seerr-only seasons/episodes
         item: it, settings: s, lists: mergedLists(L), tokens: tok, showsSection, server, left, backdropUrl: back, mediaSource: ms, tracks: m.tracks,
         supportsSelection, audioStreams, techChips, techSize, cast, crew, similar, filmography, parentCollections, collectionSections,
         collectionItems, nextUp, extras, seerrSeasons, studios, studioCards, playlistTracks, playlistBar, runtime, runtimeTicks, endsAt, ratingStyle, hasTrailer,
@@ -810,6 +812,7 @@ export default function Details(props) {
     const contentW = SCREEN_W - PAD_RIGHT - left
     const tabData = {
       item: it, settings: s, showsSection, extras, supportsMediaSourceSelection: supportsSelection, mediaSource: ms,
+      // streamarr-fork: seasons from mergedLists(L)
       collectionSections, seasons: mergedLists(L).seasons.length ? mergedLists(L).seasons : seerrSeasons, episodes: L.episodes, personMovies: filmography ? filmography.movies : [],
       personSeries: filmography ? filmography.series : [], albumTracks: L.albumTracks, artistAlbums: L.artistAlbums,
       seerrAppearances: L.seerrCredits && showsSection('seerrPersonAppearances') ? seerrPersonCards(L.seerrCredits.cast, false, s) : [],
@@ -965,8 +968,9 @@ export default function Details(props) {
     else if (dir === 'right' && untrack(un).show) focusZone('upnext')
   }
   const onActionLong = (id, target) => {
+    if (streamarrDetails.indieAction(id)) return // streamarr-fork
     m.actTarget = target && m.item && target.Id !== m.item.Id ? target : null
-    // A long press on Add to library opens the full request sheet instead of quick-submitting.
+    // streamarr-fork: a long press on Add to library opens the full request sheet instead of quick-submitting.
     if (id === 'seerrRequest' || id === 'seerrRequest4k') {
       modal('openSeerr', id, m.seerr, m.actTarget || m.item)
       return
@@ -1033,46 +1037,9 @@ export default function Details(props) {
   // cleared at once, so a style reading the lists after this call never shows them under another season.
   const pickSeason = (number) => {
     const it = m.item
-    if (!it || (it.Type !== 'Series' && it.Type !== 'Episode')) return
-    // A non-library season's episode titles/stills come from Seerr, once per season.
-    // Debounced: scrubbing across seasons must not fetch/render each one passed, and a
-    // fetch that lands after the viewer moved on is dropped instead of repainting.
-    m.shownSeason = number
-    const tmdbId = m.seerr && m.seerr.mediaId
-    m.virtualInfo = m.virtualInfo || {}
-    // A library season is read too: the episodes it lacks show beside its own.
-    if (tmdbId && number > 0 && !m.virtualInfo[number] && !m.virtualFetching?.[number]) {
-      if (m.virtualPending !== number) {
-        if (m.virtualTimer) clearTimeout(m.virtualTimer)
-        m.virtualPending = number
-        const token = (m.virtualToken = (m.virtualToken || 0) + 1)
-        m.virtualTimer = setTimeout(() => {
-          m.virtualTimer = null
-          m.virtualPending = null
-          if (token !== m.virtualToken || m.shownSeason !== number) return
-          m.virtualFetching = m.virtualFetching || {}
-          if (m.virtualInfo[number] || m.virtualFetching[number]) return
-          m.virtualFetching[number] = true
-          seerrApi.getTvSeason(tmdbId, number)
-            .then((res) => {
-              const eps = (res && res.episodes) || []
-              if (eps.length) {
-                m.virtualInfo[number] = eps
-                if (m.shownSeason === number) paintSoon()
-              }
-            })
-            .catch(() => {})
-            .finally(() => { delete m.virtualFetching[number] })
-        }, 500)
-      }
-    } else if (m.virtualPending != null && m.virtualPending !== number) {
-      if (m.virtualTimer) clearTimeout(m.virtualTimer)
-      m.virtualTimer = null
-      m.virtualPending = null
-      m.virtualToken = (m.virtualToken || 0) + 1
-    }
-    // Season extras belong to the show page.
-    if (it.Type !== 'Series') return
+    if (!it || (it.Type !== 'Series' && it.Type !== 'Episode')) return // streamarr-fork: episode pages read Seerr seasons too
+    streamarrDetails.loadVirtualSeason(number) // streamarr-fork: Seerr titles for non-library seasons
+    if (it.Type !== 'Series') return // streamarr-fork: season extras belong to the show page
     const id = seasonWithExtras(m.lists.seasons, number)
     if (id === m.pickedSeason) return
     m.pickedSeason = id
@@ -1119,7 +1086,9 @@ export default function Details(props) {
       if (t === 'BoxSet') return playFromList(untrack(tc).cells.filter((c) => c.kind === 'track').map((c) => c.item), it)
       return playFromList(t === 'Playlist' ? m.shownTracks : m.lists.albumTracks, it)
     }
-    // An episode the library doesn't hold streams through Streamarr on OK; holding it marks it watched.
+    // streamarr-fork: an Indiearr episode plays; another virtual episode streams through Streamarr on OK;
+    // other virtual cards open their menu.
+    if (it && it._virtual && streamarrDetails.indiePlayEpisode(it)) return
     if (it && it._virtual && it.Type === 'Episode' && m.seerr) return modal('openStreamarr', m.seerr, it)
     if (it && it._virtual) return onCellLong({ item: it, kind: 'card' })
     if (it && it._seerr && it._seerrRaw) return onSeerrCardSelect(it)
@@ -1179,6 +1148,7 @@ export default function Details(props) {
   // answers of the modal it opens go to that. Every other style leaves it out.
   const runAction = (id, target) => {
     if (!m.item) return
+    if (streamarrDetails.indieAction(id)) return // streamarr-fork: Play and Add to library on an Indiearr title
     m.actTarget = target && target.Id !== m.item.Id ? target : null
     const tg = m.actTarget
     const it = tg || m.item
@@ -1215,6 +1185,7 @@ export default function Details(props) {
         () => toast($L('Unable to create recording')),
       )
     } else if (id === 'seerrRequest' && m.seerr.collectionRequest) modal('openCollectionRequest', m.seerr.collectionRequest)
+    // streamarr-fork: Play opens the stream sheet; Add to library quick-submits
     else if (id === 'seerrPlay') modal('openStreamarr', m.seerr, it)
     else if (id === 'seerrRequest' || id === 'seerrRequest4k') modal('openSeerr', id === 'seerrRequest' ? 'seerrRequestQuick' : 'seerrRequest4kQuick', m.seerr, it)
     else if (id.indexOf('seerr') === 0) modal('openSeerr', id, m.seerr, it)
@@ -1339,7 +1310,7 @@ export default function Details(props) {
   const onCellLong = (cell) => {
     const it = cell.item
     if (!it) return
-    // A held season card (library, virtual or Seerr's) opens the season menu, bulk included.
+    // streamarr-fork: a held season card (library, virtual or Seerr's) opens the season menu, bulk included.
     if (it._seerrSeason != null) return onSeasonLong(it._seerrSeason)
     if (it.Type === 'Season' && it.IndexNumber != null && m.item.Type === 'Series') return onSeasonLong(it.IndexNumber)
     if (it._seerr) return
@@ -1355,114 +1326,8 @@ export default function Details(props) {
     }
     modal('openItemMenu', it, { isAdmin, playlist, collection: t === 'BoxSet' && cell.kind === 'card' ? m.item : null })
   }
-  // Holding a season pill opens that season's menu: mark season watched/unwatched, or every
-  // library season up to it watched in bulk.
-  // Every season Seerr/TMDB knows, library or not: non-library seasons/episodes are virtual
-  // items whose watched state lives in the synced virtualWatched map.
-  const mergedLists = (L) => {
-    const details = m.seerr && m.seerr.details
-    const tmdbId = m.seerr && m.seerr.mediaId
-    // A series, or an episode page showing the whole show with its seasons read (load.js)
-    const wholeShow = m.item.Type === 'Series' ||
-      (m.item.Type === 'Episode' && (L.seriesEpisodes || []).length > 0 && (L.seasons || []).length > 0)
-    if (!details || !tmdbId || !Array.isArray(details.seasons) || !wholeShow) return L
-    const map = readVirtualWatched()
-    const library = new Map((L.seasons || []).map((x) => [x.IndexNumber, x]))
-    const seasons = []
-    const virtualEpisodes = []
-    const gapEpisodes = []
-    const today = new Date().toISOString().slice(0, 10)
-    details.seasons.filter((x) => x.seasonNumber > 0).forEach((x) => {
-      const n = x.seasonNumber
-      if (library.has(n)) {
-        seasons.push(library.get(n))
-        // Episodes Seerr lists that the library's season lacks, once they've aired
-        const held = new Set()
-        ;(L.seriesEpisodes || []).forEach((ep) => {
-          if (ep.ParentIndexNumber !== n || ep.IndexNumber == null) return
-          const last = ep.IndexNumberEnd != null && ep.IndexNumberEnd > ep.IndexNumber ? ep.IndexNumberEnd : ep.IndexNumber
-          for (let k = ep.IndexNumber; k <= last; k++) held.add(k)
-        })
-        ;((m.virtualInfo || {})[n] || []).forEach((ep) => {
-          const e = ep && ep.episodeNumber
-          const aired = String((ep && ep.airDate) || '').slice(0, 10)
-          if (!(e > 0) || held.has(e) || !aired || aired > today) return
-          gapEpisodes.push({
-            Id: `virtual-episode-${tmdbId}-${n}-${e}`, Type: 'Episode',
-            ParentIndexNumber: n, IndexNumber: e,
-            Name: ep.name || `Episode ${e}`,
-            Overview: ep.overview || '',
-            PremiereDate: aired,
-            RunTimeTicks: ep.runtime ? ep.runtime * 600000000 : 0,
-            _virtual: true, _tmdbId: tmdbId,
-            _externalPosterUrl: ep.stillPath ? seerrApi.getImageUrl(ep.stillPath, 'w500') : '',
-            UserData: { Played: virtualEpisodeWatched(map, tmdbId, n, e) },
-          })
-        })
-        return
-      }
-      seasons.push({
-        Id: `virtual-season-${tmdbId}-${n}`, Type: 'Season', IndexNumber: n,
-        Name: x.name || `Season ${n}`, ChildCount: x.episodeCount || 0,
-        _virtual: true, _tmdbId: tmdbId,
-        _externalPosterUrl: x.posterPath ? seerrApi.getImageUrl(x.posterPath, 'w342') : '',
-        UserData: { Played: virtualSeasonWatched(map, tmdbId, n) },
-      })
-      const info = (m.virtualInfo || {})[n]
-      const count = info ? info.length : x.episodeCount || 0
-      for (let e = 1; e <= count; e++) {
-        const ep = info && info[e - 1]
-        virtualEpisodes.push({
-          Id: `virtual-episode-${tmdbId}-${n}-${e}`, Type: 'Episode',
-          ParentIndexNumber: n, IndexNumber: e,
-          Name: (ep && ep.name) || `Episode ${e}`,
-          Overview: (ep && ep.overview) || '',
-          PremiereDate: String((ep ? ep.airDate : x.airDate) || '').slice(0, 10),
-          RunTimeTicks: ep && ep.runtime ? ep.runtime * 600000000 : 0,
-          _virtual: true, _tmdbId: tmdbId,
-          _externalPosterUrl: ep && ep.stillPath ? seerrApi.getImageUrl(ep.stillPath, 'w500') : '',
-          UserData: { Played: virtualEpisodeWatched(map, tmdbId, n, e) },
-        })
-      }
-    })
-    ;(L.seasons || []).forEach((x) => { if (!seasons.some((y) => y.IndexNumber === x.IndexNumber)) seasons.push(x) })
-    seasons.sort((a, b) => a.IndexNumber - b.IndexNumber)
-    // Each gap episode goes in before the first of its season's episodes numbered after it
-    const run = (L.seriesEpisodes || []).slice()
-    gapEpisodes.forEach((gap) => {
-      let at = run.findIndex((ep) => ep.ParentIndexNumber === gap.ParentIndexNumber && ep.IndexNumber > gap.IndexNumber)
-      if (at < 0) {
-        let lastOfSeason = -1
-        run.forEach((ep, i) => { if (ep.ParentIndexNumber === gap.ParentIndexNumber) lastOfSeason = i })
-        at = lastOfSeason < 0 ? run.length : lastOfSeason + 1
-      }
-      run.splice(at, 0, gap)
-    })
-    const seriesEpisodes = run.concat(virtualEpisodes)
-    // A show opens on its oldest aired episode not yet watched, whether the library holds it or not.
-    const aired = (ep) => !ep._virtual || (ep.PremiereDate && String(ep.PremiereDate).slice(0, 10) <= today)
-    const startAt = seriesEpisodes
-      .filter((ep) => ep.ParentIndexNumber > 0 && ep.IndexNumber != null)
-      .sort((a, b) => (a.ParentIndexNumber - b.ParentIndexNumber) || (a.IndexNumber - b.IndexNumber))
-      .find((ep) => !(ep.UserData && ep.UserData.Played) && aired(ep)) || null
-    return { ...L, seasons, seriesEpisodes, startAt }
-  }
-  const onSeasonLong = async (number, onSelectSeason) => {
-    let seasons = (mergedLists(m.lists).seasons || []).filter((x) => x.IndexNumber != null)
-    // An episode page loads its episodes but not the show's seasons, which the menu marks.
-    if (!seasons.some((x) => x.IndexNumber === number) && m.item.Type === 'Episode' && m.item.SeriesId) {
-      const item = m.item
-      const read = await m.api.getSeasons(item.SeriesId).catch(() => null)
-      if (m.item !== item) return
-      seasons = ((read && read.Items) || []).filter((x) => x.IndexNumber != null)
-    }
-    const season = seasons.find((x) => x.IndexNumber === number)
-    if (!season) return
-    const user = store && store.user
-    const isAdmin = !!(user && user.Policy && user.Policy.IsAdministrator)
-    const bulk = seasons.filter((x) => x.IndexNumber <= number && x.IndexNumber > 0)
-    modal('openItemMenu', season, { isAdmin, bulkSeasons: bulk.length > 1 ? bulk : null, bulkSeasonNumber: number, onSelectSeason })
-  }
+  // streamarr-fork: Seerr/TMDB seasons merged with library ones, and the season menu.
+  const { mergedLists, onSeasonLong } = streamarrDetails
   // A menu's Play opens the title under the player. A playlist's own rows play where they are.
   const playCard = (it) => {
     if (m.item && m.item.Type === 'Playlist') return playItem(it, shouldResumeTarget(it))
@@ -1559,31 +1424,10 @@ export default function Details(props) {
     reloadEpisodes(target ? m.item : it)
     browseRefresh({})
   }
-  // An episode page shows its season's episodes, and on some styles the whole show's.
-  const reloadEpisodePage = async (it) => {
-    if (!it.SeriesId) return
-    const ctx = m.ctx
-    const turn = (m.reloads = (m.reloads || 0) + 1)
-    const seasonId = it.SeasonId || it.ParentId
-    const [episodes, seriesEpisodes, seasons] = await Promise.all([
-      seasonId ? m.api.getEpisodes(it.SeriesId, seasonId).catch(() => null) : null,
-      m.lists.seriesEpisodes.length ? m.api.getEpisodes(it.SeriesId).catch(() => null) : null,
-      m.lists.seasons.length ? m.api.getSeasons(it.SeriesId).catch(() => null) : null,
-    ])
-    if (turn !== m.reloads) return
-    const read = [episodes, seriesEpisodes, seasons].filter(Boolean)
-    userDataSync.recordFromServer(read.reduce((items, r) => items.concat(r.Items || []), []))
-    const keep = (r) => withoutBlockedItems(r.Items || [], it.OfficialRating)
-    const patch = {}
-    if (episodes) patch.episodes = keep(episodes)
-    if (seriesEpisodes) patch.seriesEpisodes = keep(seriesEpisodes)
-    if (seasons) patch.seasons = keep(seasons)
-    ctx.set(patch)
-  }
   // Marking a whole series or season reaches every episode under it, which the server doesn't report
   // one by one, so the page reads its seasons, episodes and next up again.
   const reloadEpisodes = async (it) => {
-    if (it.Type === 'Episode') return reloadEpisodePage(it)
+    if (it.Type === 'Episode') return streamarrDetails.reloadEpisodePage(it) // streamarr-fork: episode pages
     if (it.Type !== 'Series' && it.Type !== 'Season') return
     const ctx = m.ctx
     const turn = (m.reloads = (m.reloads || 0) + 1)
@@ -1840,8 +1684,8 @@ export default function Details(props) {
     onActionLong,
     onCellSelect,
     onCellLong,
-    onSeasonLong,
-    onWatchedBulk: () => reloadEpisodes(m.item),
+    onSeasonLong, // streamarr-fork
+    onWatchedBulk: () => reloadEpisodes(m.item), // streamarr-fork
     loadMoreTitles,
     loadSeriesEpisodes,
     pickView,

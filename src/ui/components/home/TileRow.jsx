@@ -22,16 +22,37 @@ const titleFont = () => uiFont('bold')
 
 function TileCard(props) {
   const c = () => props.card
+  const [failed, setFailed] = createSignal(false)
+  const logo = () => c().kind === 'logo'
   return (
     <view x={c().x} width={c().w} height={c().h} pivot={0.5} scale={props.focused ? 1.05 : 1} transition={{ scale: { duration: 150, easing: 'ease' } }}>
-      {/* Tile rows are monochrome like Roku: near-black tiles, white logos, no color. */}
+      {/* streamarr-fork: tile rows are monochrome like Roku: near-black tiles, white logos, no color. */}
       <view width={c().w} height={c().h} borderRadius={8} color="#0d1117ff" />
       <Show when={c().image && c().kind === 'tile'}>
         <view x={3} y={3} width={c().w - 6} height={c().h - 6} borderRadius={5} src={c().image} textureOptions={COVER} alpha={0.45} />
         <view x={3} y={3} width={c().w - 6} height={c().h - 6} borderRadius={5} color="#0d111799" />
       </Show>
-      <Show when={c().image && c().kind === 'logo'}>
-        <view x={20} y={20} width={c().w - 40} height={c().h - 40} src={c().image} textureOptions={CONTAIN} />
+      {/* streamarr-fork: logo inset 20, was 27 */}
+      <Show when={c().image && logo() && !failed()}>
+        <view x={20} y={20} width={c().w - 40} height={c().h - 40} src={c().image} textureOptions={CONTAIN} onEvent={{ failed: () => setFailed(true) }} />
+      </Show>
+      {/* A studio or network whose logo doesn't load shows its name. */}
+      <Show when={logo() && (!c().image || failed())}>
+        <text
+          x={24}
+          y={c().h / 2}
+          mountY={0.5}
+          fontFamily={c().nameFont}
+          fontSize={24}
+          lineHeight={33}
+          maxWidth={c().w - 48}
+          maxLines={2}
+          contain="width"
+          textAlign="center"
+          color={props.look.onSurface}
+        >
+          {c().name}
+        </text>
       </Show>
       <Show when={c().kind === 'tile'}>
         <view x={3} y={c().h - 68} width={c().w - 6} height={65} borderRadius={[0, 0, 5, 5]} colorTop="#00000000" colorBottom="#000000d9" />
@@ -141,6 +162,7 @@ export default function TileRow(props) {
         {props.row.title || ''}
       </text>
       <view x={L().inset - L().lead} y={props.box.scrollerY} width={1920 - L().inset + L().lead} height={props.box.laneH} clipping>
+        {/* streamarr-fork: y 14, was 20 */}
         <view y={14} x={L().lead - scroll()} width={L().pad * 2 + laneW() + 1920} height={props.box.laneH} transition={{ x: { duration: 220, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } }} pointerChildRing onPointerChildClick={(i) => pick(shown()[i])}>
           <Show
             when={props.row.isGameRow}

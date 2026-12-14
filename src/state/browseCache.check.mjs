@@ -97,7 +97,7 @@ const rows = [{ id: 'resume', readHead: () => {}, hasMore: true, items: [{ Id: '
 saveBrowseCache(rows, [{ Id: 'lib1' }], [{ Id: 'f' }], { serverUrl: 'http://s', userId: 'u' })
 memoryCache.featuredConfigKey = 'later'
 await timers.shift()()
-const saved = store.browse_cache_streamarr_v4
+const saved = store.browse_cache_streamarr_v4 // streamarr-fork
 assert.equal(saved.featuredConfigKey, 'bar-key')
 assert.equal(saved.rowConfigKey, 'merged-recent')
 assert.equal(saved.recentAt, 1234)
@@ -112,12 +112,12 @@ assert.equal(timers.length, 0)
 globalThis.setTimeout = realSet
 
 // Rows saved before episodes kept their poster fields are dropped on load, so poster rows are fetched again.
-// The fork's cache key replaced stock's, so stock's key is cleaned up as stale on load too.
+// streamarr-fork: the fork's cache key replaced stock's, so stock's key is cleaned up as stale on load too.
 store.browse_cache_v5 = { userId: 'u' }
-store.browse_cache_v6 = { userId: 'u' }
+store.browse_cache_v6 = { userId: 'u' } // streamarr-fork
 await loadBrowseCache('http://s', 'u')
 assert.equal(store.browse_cache_v5, undefined)
-assert.equal(store.browse_cache_v6, undefined)
+assert.equal(store.browse_cache_v6, undefined) // streamarr-fork
 // Another server's or user's copy is no answer, and clearing drops it.
 assert.equal(await loadBrowseCache('http://s', 'other'), null)
 assert.equal((await loadBrowseCache('http://s', 'u')).userId, 'u')
@@ -127,9 +127,10 @@ assert.equal(await loadBrowseCache('http://s', 'u'), null)
 assert.equal(rowConfigKey({}), 'per-library')
 assert.equal(rowConfigKey({ mergeRecentRowsByType: true, recentlyReleasedSeriesType: 'episodes', hideWatchedInRecentRows: true }), 'merged-recent:episodes:hide-watched')
 assert.equal(rowConfigKey({ recentlyReleasedSeriesType: 'series' }), 'per-library')
-assert.equal(featuredConfigKey({ featuredItemCount: 20 }), JSON.stringify([false, false, 'random', 'default', null, 20, null, null, null, false, [], [], [], [], false, false]))
+assert.equal(featuredConfigKey({ featuredItemCount: 20 }), JSON.stringify([false, false, 'random', 'default', null, 20, null, null, null, false, [], [], [], [], false, false, null]))
 assert.notEqual(featuredConfigKey({ mediaBarSortOrder: 'dateAddedDesc' }), featuredConfigKey({}))
 assert.notEqual(featuredConfigKey({ mediaBarFollowedFirst: true }), featuredConfigKey({}))
+assert.notEqual(featuredConfigKey({ syncProfile: 'global' }), featuredConfigKey({ syncProfile: 'tv' }))
 assert.ok(!hasDynamicRowConfig({ homeRows: [{ id: 'resume', enabled: true }] }))
 assert.ok(hasDynamicRowConfig({ displayGenresRows: true }))
 assert.ok(hasDynamicRowConfig({ homeRows: [{ id: 'sinceyouwatched1', enabled: true }] }))

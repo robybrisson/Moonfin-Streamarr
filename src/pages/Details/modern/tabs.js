@@ -60,7 +60,7 @@ export const tabsFor = (d) => {
   if (d.collectionSections.length) list.push({ id: 'collection', label: collectionLabel })
   if (d.similar.length) list.push({ id: 'similar', label: $L('More Like This') })
   if (d.reviews.length) list.push({ id: 'reviews', label: $L('Reviews') })
-  if (d.seerr.hasTabContent) list.push({ id: 'seerr', label: $L('About') })
+  if (d.seerr.hasTabContent) list.push({ id: 'seerr', label: $L('About') }) // streamarr-fork
   return list
 }
 

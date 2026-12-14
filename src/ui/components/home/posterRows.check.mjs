@@ -44,7 +44,7 @@ assert.ok(allPosterCard.h > allPosterCard.w, `All rows poster card is ${allPoste
 const wideCard = cardsOf({ ...classic, homeRowsImageType: 'thumb' })[0]
 assert.ok(wideCard.w > wideCard.h, `wide card is ${wideCard.w}x${wideCard.h}`)
 
-// Fork: a compact row shapes posters one step down with the tighter gap, and peeks half a compact card.
+// streamarr-fork: a compact row shapes posters one step down with the tighter gap, and peeks half a compact card.
 const compactCards = shapeRow({ id: 'x', key: 'x', type: 'poster', items: [movie, movie], compact: true }, { style: 'modern' }, { ...classic, homeRowsStyle: 'v2' }).cards
 assert.equal(compactCards[0].w, 192)
 assert.equal(compactCards[0].h, 288)

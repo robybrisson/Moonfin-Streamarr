@@ -4,10 +4,11 @@
 // goes through setCacheStorage() (services/storage.js, set by Home, swapped by the check).
 
 import { isKidsMode } from '../utils/kidsMode.js'
+import { forkCachedFields } from '../streamarr/cacheFork.js' // streamarr-fork
 
 // Bumped whenever a card needs a field the cache used to drop, so rows saved under the old shape
 // are fetched again rather than restored with gaps.
-// The fork's Home adds Seerr Discover rows stock Moonfin never had, so a browse cache written
+// streamarr-fork: the fork's Home adds Seerr Discover rows stock Moonfin never had, so a browse cache written
 // by stock restores rows for sections that never include them — and re-saves itself with a fresh
 // timestamp, so the Discover rows never load on a build installed over stock. The fork keeps its
 // own cache key; the stock key is cleaned up as stale.
@@ -20,7 +21,7 @@ export const VOLATILE_REFRESH_COOLDOWN_MS = 60 * 1000
 const CACHE_SAVE_DEBOUNCE_MS = 3000
 
 // The settings that decide what the media bar holds. A setting missing here won't redraw the bar
-// when it changes. Kids Mode leaves the outside lists out.
+// when it changes. Kids Mode leaves the outside lists out, and the plugin's picks follow the sync profile.
 export const featuredConfigKey = (s = {}) =>
   JSON.stringify([
     false,
@@ -39,6 +40,7 @@ export const featuredConfigKey = (s = {}) =>
     s.mediaBarExternalLists || [],
     isKidsMode(s),
     s.mediaBarFollowedFirst === true,
+    s.syncProfile || null,
   ])
 
 // The recent rows come out per library or merged by type, and Recently Released holds series,
@@ -172,11 +174,7 @@ const stripItemForCache = (item) => ({
   _seerrType: item._seerrType,
   _seerrMediaType: item._seerrMediaType,
   _seerrRaw: item._seerrRaw,
-  _indiearr: item._indiearr,
-  _indieCandidate: item._indieCandidate,
-  _indieNetwork: item._indieNetwork,
-  _externalLogoUrl: item._externalLogoUrl,
-  _externalTileUrl: item._externalTileUrl,
+  ...forkCachedFields(item), // streamarr-fork: Indiearr cards and tile/logo art
   mediaInfo: item.mediaInfo,
   SeriesName: item.SeriesName,
   SeriesId: item.SeriesId,

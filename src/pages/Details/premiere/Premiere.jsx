@@ -195,7 +195,7 @@ export default function Premiere(props) {
       let whole = false
       if (sec.id === EPISODES_ID) {
         h = refs.episodes
-          ? refs.episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.startAt || v.lists.nextUp[0], w: iw })
+          ? refs.episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.startAt || v.lists.nextUp[0], w: iw }) // streamarr-fork: start on the oldest unwatched aired episode
           : 0
         if (h) epAt = { x: ix, y: inner, show: true }
       } else if (sec.id === TRACKS_ID) {
@@ -414,7 +414,7 @@ export default function Premiere(props) {
             onEpisodesEdge={(dir) => vertical(dir) && move(EPISODES_ID, dir)}
             onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
             onEpisodeLong={(e) => page.onCellLong({ item: e, kind: 'card' })}
-            onSeasonLong={(n, sel) => page.onSeasonLong && page.onSeasonLong(n, sel)}
+            onSeasonLong={(n, sel) => page.onSeasonLong && page.onSeasonLong(n, sel)} // streamarr-fork
             onEpisodesFocus={() => {}}
             onSeasonShown={page.pickSeason}
             onEpisodesResize={layout}

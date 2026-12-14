@@ -10,19 +10,7 @@ const POSTER_SIZE_MULTIPLIERS = {small: 0.8, default: 1, large: 1.2, xlarge: 1.4
 export const isStaticLibraryCard = (isLibraryRow, settings) =>
 	isLibraryRow === true && settings?.modernCardsOnMyMediaRow !== true;
 
-export const posterSizeScale = (posterSize) => POSTER_SIZE_MULTIPLIERS[posterSize] || 1;
-
-// Fork: Home and library rows run one poster step denser than the Seerr pages, which keep the
-// user's Card Size. At 1920 wide the Seerr rows and Home rows already share card metrics, so this
-// is what actually tightens Home toward Seerr's feel — it does not copy Seerr's layout, and the
-// ultrawide count-across (about 18 posters on Roby's monitor) is not the target: at 1920 a
-// default row goes from about 7 posters across to about 8, and a row from about 523px tall to
-// about 451px.
-export const compactPosterSize = (posterSize) =>
-  ({ small: 'small', default: 'small', large: 'default', xlarge: 'large', grandparents: 'large' }[posterSize] || 'small')
-
-// The gap between cards on a compact row, down from the 24px placeCards uses.
-export const COMPACT_CARD_GAP = 16
+const posterSizeScale = (posterSize) => POSTER_SIZE_MULTIPLIERS[posterSize] || 1;
 
 const BASE_IMAGE_HEIGHT = 360;
 
@@ -38,7 +26,7 @@ export const modernCardMetrics = ({posterSize, isSquareItem, isStatic}) => {
 };
 
 // Room under a modern card's art for three lines of caption, its title and two lines below.
-export const MODERN_CAPTION_ROOM = 122;
+export const MODERN_CAPTION_ROOM = 122; // streamarr-fork: was 89
 
 // The space below each modern row. The other clients size the padding slider in their own
 // units, so the stored value lands here as a margin. Up to 420 it moves in smaller steps, so

@@ -21,7 +21,7 @@ import { STAGE_BUTTON_CAP, alignDelta, stageTrackChoices, trackProps } from '../
 import { collectionStops, personStops, rowStops, seerrCollectionStop, seerrSeasonsStop } from '../stage/stops.js'
 import { seerrBlock } from '../stage/seerrBlock.js'
 import { infoBlock, overviewBlock, posterBlock, titleBlock } from '../stage/blocks.js'
-import { CARD_RADIUS, CATALOGS, NARROW_ACTIONS, OPEN, arrange, blocks, indexTree, prune, screenTree, widths } from '../../../theme/screenLayout.js'
+import { CARD_RADIUS, CATALOGS, NARROW_ACTIONS, OPEN, arrange, blocks, coverAt, indexTree, prune, screenTree, widths } from '../../../theme/screenLayout.js'
 import { detailsTree, personTree } from '../../../state/themeTrees.js'
 import {
   EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVEAL_CLEARANCE, REVIEWS_ID, SCROLL, SLOTS, SLOT_IDS,
@@ -83,7 +83,8 @@ export default function Layout(props) {
   const shapeOf = (tree) => {
     const placed = {}
     blocks(tree).forEach((b) => (placed[b.block] = b))
-    return { tree, placed, scrimKind: placed.backdrop ? (placed.backdrop.options && placed.backdrop.options.scrim) || 'flat' : 'flat' }
+    const options = (placed.backdrop && placed.backdrop.options) || {}
+    return { tree, placed, scrimKind: options.scrim || 'flat', cover: coverAt(options.position) }
   }
   // Read again on each paint, since a kept page stays mounted when another theme with a tree comes in
   const [shape, setShape] = createSignal(shapeOf(treeNow()))
@@ -269,7 +270,7 @@ export default function Layout(props) {
       if (!personPage && refs.chips && stageTrackChoices(trackProps(v)).length) present.tracks = true
       const factsItem = it.Type === 'BoxSet' ? { ...it, People: v.lists.cast } : it
       if (!personPage && refs.facts && factGroups(factsItem, v.showsSection).length) present.facts = true
-      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.startAt || v.lists.nextUp[0] }
+      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.startAt || v.lists.nextUp[0] } // streamarr-fork: start on the oldest unwatched aired episode
       // Asked of the list, since a draw at the page's width would leave the rail scrolled for that width
       const epList = it.Type === 'Season' ? v.lists.episodes : v.lists.seriesEpisodes
       const wantsEpisodes = !personPage && Boolean(refs.episodes) && (it.Type === 'Series' || it.Type === 'Season' || (it.Type === 'Episode' && v.showsSection('moreEpisodes'))) && Boolean(epList && epList.length)
@@ -554,7 +555,7 @@ export default function Layout(props) {
             borderRadius={CARD_RADIUS}
             alpha={back().show && backdrop() ? 1 : 0}
             src={(placed().backdrop && backdrop()) || undefined}
-            textureOptions={COVER}
+            textureOptions={shape().cover}
           />
           <view {...scrimView()} alpha={back().show && backdrop() && shape().scrimKind !== 'none' ? 1 : 0} />
         </Cut>
@@ -640,7 +641,7 @@ export default function Layout(props) {
             onSeasonShown={p.pickSeason}
             onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
             onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}
-            onSeasonLong={(n, sel) => p.onSeasonLong && p.onSeasonLong(n, sel)}
+            onSeasonLong={(n, sel) => p.onSeasonLong && p.onSeasonLong(n, sel)} // streamarr-fork
             onEpisodesResize={() => layout()}
           />
         </Cut>

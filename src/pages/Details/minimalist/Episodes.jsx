@@ -14,6 +14,7 @@ import { formatDuration } from '../../../utils/helpers.js'
 import EpisodeCard, { cardMetrics } from './EpisodeCard.jsx'
 import { cardText, railScroll, revealScroll } from './rail.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import { createSeasonScrub } from '../../../streamarr/seasonScrub.js' // streamarr-fork
 
 // Season tabs over a rail of episode cards, and nothing else. A tab picks the season and the rail
 // follows. Stage and Premiere draw the same section at their size.
@@ -65,7 +66,7 @@ export default function Episodes(props) {
   const [barScroll, setBarScroll] = createSignal(0)
   const [tabCur, setTabCur] = createSignal(0)
 
-  const m = { item: null, d: null, picked: null, part: 'rail', lastPart: '', lastTab: 0, startKey: null, startId: null, openedIn: null, list: [], gap: SMALL.gap, railTop: 0, barH: 0, pickTimer: null, pendingPick: null }
+  const m = { item: null, d: null, picked: null, part: 'rail', lastPart: '', lastTab: 0, startKey: null, startId: null, openedIn: null, list: [], gap: SMALL.gap, railTop: 0, barH: 0, pickTimer: null, pendingPick: null } // streamarr-fork: pickTimer/pendingPick
   let bar
   let focusSelf = () => {}
   let self
@@ -76,7 +77,7 @@ export default function Episodes(props) {
   const barFocused = () => focusedPart() === 'tabs'
   // The picked pill, which swells to the bar's height while the bar has focus.
   const picked = () => pills().find((p) => p.on) || NO_PICK
-  // While scrubbing, focus (tabCur) runs ahead of the picked season until the debounce lands.
+  // streamarr-fork: while scrubbing, focus (tabCur) runs ahead of the picked season until the debounce lands.
   const focusPill = () => pills()[tabCur()] || picked()
   const isFocus = createSelector(() => (focusedPart() === 'rail' ? cur() : -1))
   // Only the cards within a screen of the rail's view are built.
@@ -92,16 +93,14 @@ export default function Episodes(props) {
     batch(() => {
       const it = d.item
       if (!m.item || m.item.Id !== it.Id) {
-        if (m.pickTimer) clearTimeout(m.pickTimer)
-        m.pickTimer = null
-        m.pendingPick = null
+        cancelPick() // streamarr-fork
         m.picked = null
         m.lastPart = ''
         m.lastTab = 0
         m.startKey = null
         m.startId = null
         m.openedIn = null
-        m.startFor = null
+        m.startFor = null // streamarr-fork
         setCur(0)
         setScroll(0)
         setBarScroll(0)
@@ -115,7 +114,7 @@ export default function Episodes(props) {
       const numbers = Array.from(groups.keys())
       // The rail opens on the page's own episode, or on a series the one up next, in its season.
       const startEp = it.Type === 'Episode' ? it : it.Type === 'Series' ? d.nextUp : null
-      // Seerr's seasons land after the first draw and can move the start to an episode not
+      // streamarr-fork: Seerr's seasons land after the first draw and can move the start to an episode not
       // downloaded yet; until the viewer picks a season or enters the episodes, the rail follows it.
       if (startEp && m.startFor && m.startFor !== startEp.Id && m.picked == null && !m.lastPart) {
         m.openedIn = null
@@ -128,7 +127,7 @@ export default function Episodes(props) {
       // A show only Seerr knows has its seasons in the episodes' place, each opening its request.
       const list = d.seerrSeasons && d.seerrSeasons.length ? d.seerrSeasons : groups.get(season) || []
       m.list = list
-      const showsTabs = numbers.length >= 1
+      const showsTabs = numbers.length >= 1 // streamarr-fork: a lone season shows its pill too
       const large = Boolean(props.large)
       const cw = large ? Math.round(props.cardW || 350) : SMALL.w
       const gap = large ? LARGE.gap : SMALL.gap
@@ -189,6 +188,7 @@ export default function Episodes(props) {
       const url = { settings: d.settings, cardWidth: cw / 2 }
       setCards(
         list.map((ep, i) => {
+          // streamarr-fork: SxEy numbers
           const num = ep.IndexNumber != null ? (ep.ParentIndexNumber != null ? `S${ep.ParentIndexNumber}E${ep.IndexNumber}` : String(ep.IndexNumber)) : null
           const numW = num ? textWidth(num, mt.num, 'bold') : 0
           const pct = (ep.UserData && ep.UserData.PlayedPercentage) || 0
@@ -253,7 +253,7 @@ export default function Episodes(props) {
     if (next !== scroll()) setScroll(next)
   }
   const enterRail = () => {
-    flushPick()
+    flushPick() // streamarr-fork
     if (m.openedIn == null) m.openedIn = Number(active())
     m.part = 'rail'
     m.lastPart = 'rail'
@@ -301,64 +301,18 @@ export default function Episodes(props) {
     reveal()
   }
   const pick = (id) => {
-    cancelPick()
+    cancelPick() // streamarr-fork
     m.picked = Number(id)
     const h = m.d ? draw(m.d) : 0
     if (props.onEpisodesResize) props.onEpisodesResize(h)
   }
-  // Scrubbing the season strip only moves focus; the season (and its episode rail, artwork
-  // and any virtual-episode fetch) loads once focus settles, so holding Left/Right across
-  // many seasons doesn't redraw/fetch every season passed. Down/OK flush at once.
-  const cancelPick = () => {
-    if (m.pickTimer) clearTimeout(m.pickTimer)
-    m.pickTimer = null
-    m.pendingPick = null
-  }
-  const schedulePick = (id) => {
-    if (m.pickTimer) clearTimeout(m.pickTimer)
-    m.pendingPick = id
-    m.pickTimer = setTimeout(() => {
-      const pending = m.pendingPick
-      m.pickTimer = null
-      m.pendingPick = null
-      if (pending != null && Number(pending) !== Number(active())) pick(pending)
-    }, 500)
-  }
-  const flushPick = () => {
-    if (m.pendingPick == null) return
-    const pending = m.pendingPick
-    cancelPick()
-    if (Number(pending) !== Number(active())) pick(pending)
-  }
-  const revealPill = () => {
-    const p = pills()[tabCur()]
-    if (!p) return
-    let s = barScroll()
-    if (p.x - LARGE_PAD < s) s = p.x - LARGE_PAD
-    else if (p.x + p.w + LARGE_PAD > s + barW()) s = p.x + p.w + LARGE_PAD - barW()
-    setBarScroll(Math.max(0, Math.min(s, barInner() - barW())))
-  }
-
   // A held OK opens the card's menu, so a card acts on release.
   const hold = holdPress()
-  // The season pill under focus: the large strip picks as it moves, the small bar only on OK,
-  // so its focused tab can differ from the open season.
-  const focusedSeason = () => {
-    if (props.large) return Number((tabs()[tabCur()] || {}).id ?? active())
-    const tab = bar && bar.current && bar.current()
-    return Number(tab ? tab.id : active())
-  }
-  // A plain OK on a season pill opens the season menu at once. IR remotes (Sofabaton) may
-  // send repeats/a quick release instead of a clean keydown-hold, so a hold-only menu is
-  // unreachable there; the menu's first entry selects the season, so short OK loses nothing.
-  const openSeasonMenu = () => {
-    if (!props.onSeasonLong) return false
-    cancelPick()
-    const n = focusedSeason()
-    props.onSeasonLong(n, () => { pick(String(n)); enterRail() })
-    return true
-  }
-
+  // streamarr-fork: debounced season scrubbing and the season menu on a season pill.
+  const { cancelPick, schedulePick, flushPick, revealPill, openSeasonMenu } = createSeasonScrub({
+    m, props, pills, tabs, tabCur, active, barScroll, setBarScroll, barW, barInner, pad: LARGE_PAD,
+    pick: (id) => pick(id), enterRail: () => enterRail(), getBar: () => bar,
+  })
   return (
     <view
       ref={(n) => {
@@ -383,7 +337,7 @@ export default function Episodes(props) {
         if (has) return
         setFocusedPart('')
         hold.cancel()
-        cancelPick()
+        cancelPick() // streamarr-fork
       }}
       onUp={() => {
         // Up from the rail enters the small bar on its first tab.
@@ -400,7 +354,7 @@ export default function Episodes(props) {
         if (m.part === 'rail') move(-1)
         else if (props.large && tabCur() > 0) {
           setTabCur(tabCur() - 1)
-          revealPill()
+          revealPill() // streamarr-fork: debounced pick
           schedulePick(tabs()[tabCur()].id)
         } else if (props.leftEdge) edge('left')
         else if (navOnLeft()) focusNav()
@@ -410,17 +364,17 @@ export default function Episodes(props) {
         if (m.part === 'rail') move(1)
         else if (props.large && tabCur() < tabs().length - 1) {
           setTabCur(tabCur() + 1)
-          revealPill()
+          revealPill() // streamarr-fork: debounced pick
           schedulePick(tabs()[tabCur()].id)
         }
         return true
       }}
-      // Capture, so the small TabBar's own OK can't swallow OK on a season pill before
+      // streamarr-fork: capture, so the small TabBar's own OK can't swallow OK on a season pill before
       // the season menu opens; the release is swallowed so it can't pick from the menu.
       onCaptureEnter={() => (m.part === 'tabs' ? openSeasonMenu() : false)}
       onCaptureEnterRelease={() => m.part === 'tabs'}
       onEnter={() => {
-        if (m.part === 'tabs') return openSeasonMenu()
+        if (m.part === 'tabs') return openSeasonMenu() // streamarr-fork
         if (m.part !== 'rail') return true
         const ep = m.list[cur()]
         if (!ep) return true
@@ -434,14 +388,14 @@ export default function Episodes(props) {
         return true
       }}
       onMenu={() => {
-        if (m.part === 'tabs') return openSeasonMenu()
+        if (m.part === 'tabs') return openSeasonMenu() // streamarr-fork
         const ep = m.part === 'rail' && m.list[cur()]
         if (!ep || !props.onEpisodeLong) return false
         props.onEpisodeLong(ep)
         return true
       }}
       onEnterRelease={() => {
-        return hold.end((v) => {
+        return hold.end((v) => { // streamarr-fork
           if (props.onEpisodeSelect) props.onEpisodeSelect(v)
         })
       }}
@@ -468,6 +422,7 @@ export default function Episodes(props) {
               color={t().accent}
               alpha={barFocused() ? 0 : 1}
             />
+            {/* streamarr-fork: focusPill */}
             <view x={focusPill().x} width={focusPill().w} height={73} borderRadius={square() ? 0 : 36.5} color={t().accent} alpha={barFocused() ? 1 : 0} />
             <view
               width={barInner()}
@@ -476,7 +431,7 @@ export default function Episodes(props) {
               onPointerChildOver={(i) => {
                 pointerFocus(self)
                 if (focusedPart() !== 'tabs') enterTabs(i)
-                if (tabCur() !== i) {
+                if (tabCur() !== i) { // streamarr-fork: debounced pick
                   setTabCur(i)
                   revealPill()
                   schedulePick(tabs()[i].id)

@@ -54,5 +54,5 @@ export const seerrGenreBackdrop = (genreId, backdrops) => {
 	if (!Array.isArray(backdrops) || backdrops.length === 0) return null;
 	const tones = GENRE_TONES[genreId] || BLACK;
 	const path = backdrops.length > 4 ? backdrops[4] : backdrops[backdrops.length - 1];
-	return {path, size: `w780_filter(duotone,${tones[0]},${tones[1]})`};
+	return {path, size: `w780_filter(duotone,${tones[0]},${tones[1]})`}; // streamarr-fork
 };

@@ -16,7 +16,7 @@ import { Glows, Icons, Imgs, Rects, Texts, oneLine } from './draw.jsx'
 // The Seerr popups on a details page: the request sheet with its Sonarr match step, 4K switch, seasons and advanced server picks, Cancel Request's
 // confirm, Get a different release, Manage Requests and Report Issue, with the option pickers over
 // them. It opens on mount from its props: `action` (seerrRequest, seerrRequest4k,
-// seerrRequestQuick, seerrRequest4kQuick, seerrRequestSeason, seerrCancel, seerrCancel4k,
+// seerrRequestQuick, seerrRequest4kQuick (streamarr-fork), seerrRequestSeason, seerrCancel, seerrCancel4k,
 // seerrSwapRelease, seerrManage or seerrReportIssue), `seerr` (the page's Seerr overlay), `item`
 // and `season` (a season card's number). It calls onSeerrRefresh() after Seerr took a change,
 // onSeerrSwapping() as a release swap starts, and onSeerrClose() when it's done.
@@ -35,6 +35,7 @@ export default function SeerrSheets(props) {
   const [kbOn, setKbOn] = createSignal(false)
   const overlay = props.seerr || {}
   const item = props.item || {}
+  // streamarr-fork: autoSubmit/quiet
   const S = { dialog: null, picker: null, busy: false, autoSubmit: false, quiet: false, details: overlay.details || null, layout: { focusables: [] }, top: null }
   let root
   let kb
@@ -105,7 +106,7 @@ export default function SeerrSheets(props) {
       g.sheetFocus = 'cancel'
     }
     render()
-    if (S.autoSubmit && !g.matching) tryAutoSubmit()
+    if (S.autoSubmit && !g.matching) tryAutoSubmit() // streamarr-fork
   }
   // Sonarr's series for the title. With no Sonarr to ask the sheet goes on to the request, and a
   // lookup that found nothing or failed keeps the step up, since Seerr would drop the request.
@@ -120,7 +121,7 @@ export default function SeerrSheets(props) {
       if (!alive || S.dialog !== g) return
       g.lookupFailed = true
       g.focus = 'next'
-      S.quiet = false
+      S.quiet = false // streamarr-fork
       return render()
     }
     if (!alive || S.dialog !== g) return
@@ -128,7 +129,7 @@ export default function SeerrSheets(props) {
     // Seerr's own modal shows the first six, which is where the right one lands.
     g.matches = found.slice(0, 6)
     g.focus = !g.matches.length ? 'next' : `match:${g.matches[0].tvdbId}`
-    S.quiet = false
+    S.quiet = false // streamarr-fork
     render()
   }
   const leaveMatches = () => {
@@ -137,7 +138,7 @@ export default function SeerrSheets(props) {
     g.focus = g.sheetFocus
     g.scroll = 0
     render()
-    if (S.autoSubmit) tryAutoSubmit()
+    if (S.autoSubmit) tryAutoSubmit() // streamarr-fork
   }
   const backToMatches = () => {
     const g = S.dialog
@@ -164,7 +165,7 @@ export default function SeerrSheets(props) {
       continuing: isTv() && isContinuingSeries(d.status) && status === MEDIA_STATUS.AVAILABLE, match: chosenMatch(),
     })
   }
-  // One-click Add to library: submit with the sheet's defaults once it's ready, or leave the
+  // streamarr-fork: one-click Add to library: submit with the sheet's defaults once it's ready, or leave the
   // sheet open (and stop auto-submitting) when a quota block says it can't go through.
   const tryAutoSubmit = () => {
     if (!S.dialog || S.dialog.kind !== 'request') return
@@ -189,7 +190,7 @@ export default function SeerrSheets(props) {
       if (tv) await seerrApi.requestTv(mediaId, { ...options, seasons: seasons || 'all' })
       else await seerrApi.requestMovie(mediaId, options)
       if (refresh) refresh()
-      if (S.autoSubmit) toast($L('Added to library'))
+      if (S.autoSubmit) toast($L('Added to library')) // streamarr-fork
     } catch (e) {
       console.error('Request failed:', e)
       toast((e && e.message) || $L('Request failed'))
@@ -444,7 +445,7 @@ export default function SeerrSheets(props) {
   // Draws the dialog and the picker over it from their state. A body taller than the screen
   // scrolls to keep the focused control in view.
   function render() {
-    // One-click Add to library stays invisible while it loads: the sheet only
+    // streamarr-fork: one-click Add to library stays invisible while it loads: the sheet only
     // appears if the request needs the user (a match pick, a quota block, a
     // failed lookup). The toast still confirms the submit.
     if (S.quiet) return
@@ -609,7 +610,7 @@ export default function SeerrSheets(props) {
   if (siloReport) openSiloReport()
   else if (!S.details) later(done)
   else if (id === 'seerrRequest' || id === 'seerrRequest4k') openRequest(id === 'seerrRequest4k')
-  else if (id === 'seerrRequestQuick' || id === 'seerrRequest4kQuick') {
+  else if (id === 'seerrRequestQuick' || id === 'seerrRequest4kQuick') { // streamarr-fork
     S.autoSubmit = true
     S.quiet = true
     openRequest(id === 'seerrRequest4kQuick')

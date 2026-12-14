@@ -1,24 +1,21 @@
 import $L from '../services/i18n.js'
-import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import { Dynamic, getRenderer } from '@solidtv/solid'
 import { barComponent } from '../ui/components/home/bars.js'
-import BackdropLayer from '../ui/components/shell/BackdropLayer.jsx'
+import StackBackdrop from '../ui/components/home/StackBackdrop.jsx'
 import HomeRows from '../ui/components/home/HomeRows.jsx'
 import DetailSection from '../ui/components/home/DetailSection.jsx'
 import HomeSkeleton, { skeletonBoxes } from '../ui/components/home/HomeSkeleton.jsx'
 import WatchPartyAlert from '../ui/components/home/WatchPartyAlert.jsx'
-import { shapeWatchingRow, watchingRowBox } from '../ui/components/home/WatchingNowRow.jsx'
 import { ALERT_MS, alertOf, createPartyRooms, partiesEnabled, partyRowOf } from '../ui/components/home/partyRooms.js'
 import { barEnabled, featuredKey, loadFeaturedItems } from '../ui/components/home/featured.js'
 import { barShare } from '../ui/components/home/barTree.js'
 import { drawnBarStyle, mediaBarTree } from '../state/themeTrees.js'
-import { homeLook, placeholderCard, rowBox } from '../ui/components/home/look.js'
-import { shapeRow } from '../ui/components/home/cards.js'
-import { shapeTileRow, tileRowBox } from '../ui/components/home/tileCards.js'
+import { homeLook, placeholderCard } from '../ui/components/home/look.js'
 import { rowPeekHeight } from '../ui/components/home/rowPeek.js'
-import { rowSettings, rowTypeId, rowTypesOf, showsBand } from '../utils/homeRowTypes.js'
+import { allRowsBand, rowSettings, rowTypeId, rowTypesOf } from '../utils/homeRowTypes.js'
 import { onScreen } from '../ui/components/home/onScreen.js'
-import { createCardPreview } from '../ui/components/home/cardPreview.js'
+import { backdropFor, createBackdropFocus, createRowLooks, createRowPreview, infoBand, sameBand, shapeRows } from '../ui/components/home/rowStack.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
 import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, pageRow, placeholderRow, planHomeRows, readHomeSection, serverLibraries } from '../state/homeRows.js'
@@ -27,24 +24,15 @@ import * as storage from '../services/storage.js'
 import * as userDataSync from '../services/userDataSync.js'
 import { playRoute, routeForItem, routeForLibrary } from '../state/libraryRoutes.js'
 import { menuOptions } from '../ui/components/modals/menuHold.js'
-import { getStore, toast } from '../state/store.js'
+import { getStore } from '../state/store.js'
 import * as settings from '../state/settings.js'
-import { holdScreensaver } from '../state/shell/idle.js'
 import { playThemeMusic, releaseThemeMusic } from '../state/themeMusic.js'
 import { shell, shellApp } from '../state/shell/shellState.js'
-import * as seerrApi from '../services/seerrApi.js'
-import { api, getApiKey, getServerUrl, getUserId } from '../services/jellyfinApi.js'
-import { getBlockedRatings } from '../services/parentalControls.js'
-import * as gamesApi from '../services/gamesApi.js'
-import { mediaPreviewAllowedOnDevice } from '../services/mediaPreviewSource.js'
-import { getDeviceCapabilities } from '../services/deviceProfile.js'
-import { bestSearchMatch } from '../utils/seerrTarget.js'
-import { openSeerrShortcut } from './Seerr/seerrModels.js'
-import { mediaPreviewMode } from '../utils/mediaPreviewMode.js'
-import { getPlatform, isLegacyTizen } from '../platform.js'
+import { getApiKey, getServerUrl, getUserId } from '../services/jellyfinApi.js'
+import { getActiveParentalFilter, getBlockedRatings } from '../services/parentalControls.js'
+import { withoutBlockedOrUnrated } from '../utils/parentalFilter.js'
+import { openSeerrCard } from './Seerr/seerrModels.js'
 import { isLiveTvProgram } from '../utils/liveTvLibrary.js'
-import { getBackdropId, getBackdropTag, getImageUrl } from '../utils/helpers.js'
-import { homeBackdropStyle } from '../utils/homeBackdropStyle.js'
 import { isSiloServer } from '../utils/siloUrls.js'
 import { markHomeReady } from '../utils/homeReady.js'
 import { isKidsMode } from '../utils/kidsMode.js'
@@ -52,6 +40,7 @@ import KidsHome from './Kids/KidsHome.jsx'
 import { router } from '../app/router.js'
 import { focusNav } from '../app/focus.js'
 import { afterDraw } from '../ui/afterDraw.js'
+import { openIndieCard } from '../streamarr/indieRoutes.js' // streamarr-fork
 
 // Home has two modes: the media bar filling the screen, and the rows. Down from the bar shows the
 // rows, Up from the first row shows the bar again, and the swap is instant. The rows sit in a band
@@ -61,7 +50,7 @@ import { afterDraw } from '../ui/afterDraw.js'
 
 cache.setCacheStorage(storage)
 
-// The first ten sections load with Home and the rest as focus comes near them.
+// streamarr-fork: was eight. The first ten sections load with Home and the rest as focus comes near them.
 const EAGER_SECTIONS = 10
 const NEAR_ROWS_ABOVE = 2
 const NEAR_ROWS_BELOW = 5
@@ -75,12 +64,7 @@ const RECENT = { 'latest-media': true, 'recently-released': true }
 const CLEARABLE = { resume: true, nextup: true, 'continue-nextup': true }
 // Rows the load just read aren't read again when Home first shows.
 const LOAD_FRESH_MS = 10000
-// Classic rows hand the focused title to the backdrop once focus stops moving.
-const BACKDROP_SETTLE_MS = 250
 const SETTINGS_DEBOUNCE_MS = 400
-
-// Each row's cards for the look they were built in, so a section landing doesn't rebuild every row.
-const shapedRows = new WeakMap()
 
 // Whether a row read again holds what it held. Functions (a row's readHead) don't count.
 const sameRow = (a, b) => {
@@ -89,16 +73,6 @@ const sameRow = (a, b) => {
   } catch (e) {
     return false
   }
-}
-
-// The backdrop a focused title shows behind the rows.
-const backdropFor = (it) => {
-  if (!it) return ''
-  if (it._externalBackdropUrl) return it._externalBackdropUrl
-  if (it.isGame) return gamesApi.gameThumbUrl(it._library && it._library.Id, it.id, 'snap') || ''
-  const target = it.Type === 'Genre' && it._representative ? it._representative : it
-  const id = getBackdropId(target)
-  return id ? getImageUrl(target._serverUrl || getServerUrl(), id, 'Backdrop', { maxWidth: 1280, quality: 80, tag: getBackdropTag(target) }) : ''
 }
 
 // Kids Mode gets its own Home. Turning the mode on or off resets the page stack, so the swap never
@@ -124,9 +98,6 @@ function FullHome(props) {
   const [backItem, setBackItem] = createSignal(null)
   const [trailerOn, setTrailerOn] = createSignal(false)
   const [hole, setHole] = createSignal(null)
-  // The card whose preview plays ('rowKey|cardKey'), and its art's rect cleared for it.
-  const [previewKey, setPreviewKey] = createSignal('')
-  const [cardHole, setCardHole] = createSignal(null)
   // Watch Parties: the rooms for the row that goes first, and the alert for one that just started.
   const [partyRooms, setPartyRooms] = createSignal([])
   const [partyAlert, setPartyAlert] = createSignal(null)
@@ -146,46 +117,18 @@ function FullHome(props) {
   let paging = {}
   let touched = false
   let stale = false
-  let backTimer = null
   const active = () => (page ? page.active() : true)
 
   const s = createMemo(() => settings.all())
   // The page's look, from All rows. Each row is drawn in its own type's look.
   const look = createMemo(() => homeLook(s()))
   const rowTypes = createMemo(() => rowTypesOf(s()))
-  const rowLooks = createMemo(() => {
-    look()
-    const looks = {}
-    return (st) => {
-      const k = st.homeRowsStyle + '|' + st.homeRowOverlay
-      return looks[k] || (looks[k] = homeLook(st))
-    }
-  })
+  const rowLooks = createRowLooks(look)
   // The rows' node as a signal too, so the band follows the row they're on.
   const [rowsList, setRowsList] = createSignal(null)
   const partyRow = createMemo(() => (partyRooms().length && partiesEnabled() ? partyRowOf(partyRooms(), look(), store.serverType === 'jellyfin') : null))
-  const shaped = createMemo(() => {
-    const rt = rowTypes()
-    const lookOf = rowLooks()
-    const party = partyRow() ? [partyRow()] : []
-    return party.concat(
-      rows().map((r) => {
-        const id = rowTypeId(r)
-        const st = rowSettings(s(), rt, id)
-        const L = lookOf(st)
-        const kept = shapedRows.get(r)
-        if (kept && kept.look === L) return kept.row
-        const tiles = r.isTileRow || r.isGameRow
-        const watching = r.isWatchingNowRow
-        const row = tiles ? shapeTileRow(r, L, st) : watching ? shapeWatchingRow(r, L, st) : r.isPlaceholder ? { ...r, cards: [], seeAll: null } : shapeRow({ ...r, compact: true }, L, st)
-        row.box = tiles ? tileRowBox(row, st) : watching ? watchingRowBox(row, L) : rowBox(row, L, st)
-        row.look = L
-        row.band = showsBand(rt, id)
-        shapedRows.set(r, { look: L, row })
-        return row
-      }),
-    )
-  })
+  // streamarr-fork: Home's rows are compact (one poster step down, tighter gap)
+  const shaped = createMemo(() => (partyRow() ? [partyRow()] : []).concat(shapeRows(rows(), s(), rowTypes(), rowLooks(), { compact: true })))
   // The first row's title and the top half of its cards along the bottom of the bar.
   const rowPeek = createMemo(() => {
     const first = shaped()[0]
@@ -196,7 +139,7 @@ function FullHome(props) {
   // up, or along the bottom of the bar as a peek.
   // Classic rows with details show the focused item's in the info area at the top. The area is up
   // while one of them has focus, or the first row before any has, or All rows before rows load.
-  const hasBand = () => (shaped().length ? shaped().some((r) => r.band) : rowTypes().all.type === 'classic' && rowTypes().all.details)
+  const hasBand = () => (shaped().length ? shaped().some((r) => r.band) : allRowsBand(rowTypes()))
   const bandRow = () => {
     const all = shaped()
     if (!all.length) return hasBand()
@@ -209,7 +152,7 @@ function FullHome(props) {
       const left = L.left
       if (mode() === 'rows') {
         // Under Classic's info area the rows start below it, and with the top bar keep its 130px clearance.
-        if (bandRow()) return { y: 461, h: 619, padTop: left ? 0 : 130, pin: left ? 0 : 20 }
+        if (bandRow()) return infoBand(left)
         const y = left ? 42 : 130
         return { y, h: 1080 - y, padTop: 0, pin: 0 }
       }
@@ -228,34 +171,15 @@ function FullHome(props) {
       return { y: 1080, h: 1080, padTop: 0, pin: 40 }
     },
     undefined,
-    { equals: (a, b) => a.y === b.y && a.h === b.h && a.padTop === b.padTop && a.pin === b.pin },
+    { equals: sameBand },
   )
   const firstMargin = () => (mode() === 'bar' && (rowPeek() || barStyle() === 'banner') ? 0 : 40)
+  // The card previews stop whenever the rows leave the screen (the bar, another page).
+  const rowPreview = createRowPreview(() => active() && mode() === 'rows')
+  const { previewKey, cardHole } = rowPreview
   // Every bar but Aya clears the page for its trailer. Aya's plays in its frame, so the page keeps
-  // its backdrop and leaves only the frame's rounded rect clear, drawn as four bands around it.
+  // its backdrop and leaves only the frame's rounded rect clear.
   const bgClear = () => trailerOn() && !hole() && !cardHole()
-  const bgBands = createMemo(() => {
-    const h = hole() || cardHole()
-    if (!h) return [{ k: 'all', x: 0, y: 0, w: 1920, h: 1080 }]
-    return [
-      { k: 'all', x: 0, y: 0, w: 1920, h: h.y },
-      { k: 'b', x: 0, y: h.y + h.h, w: 1920, h: 1080 - h.y - h.h },
-      { k: 'l', x: 0, y: h.y, w: h.x, h: h.h },
-      { k: 'r', x: h.x + h.w, y: h.y, w: 1920 - h.x - h.w, h: h.h },
-    ]
-  })
-  // The hole's rounded corners, in the page color under the scrim.
-  const holeCorners = createMemo(() => {
-    const h = hole() || cardHole()
-    if (!h) return []
-    const r = h.r || 18
-    return [
-      { k: 'tl', x: h.x, y: h.y, hx: 0, hy: 0 },
-      { k: 'tr', x: h.x + h.w - r, y: h.y, hx: -r, hy: 0 },
-      { k: 'bl', x: h.x, y: h.y + h.h - r, hx: 0, hy: -r },
-      { k: 'br', x: h.x + h.w - r, y: h.y + h.h - r, hx: -r, hy: -r },
-    ].map((c) => ({ ...c, r, shader: ['holePunch', { x: c.hx, y: c.hy, w: r * 2, h: r * 2, radius: r }] }))
-  })
   const rowsAlpha = () => (rowPeek() && trailerOn() ? 0 : 1)
   const showRows = () => !loading() && shaped().length > 0
   const empty = () => mode() === 'rows' && !loading() && !rows().length
@@ -268,11 +192,8 @@ function FullHome(props) {
   // No backdrop while the bar is up, except behind the Aya frame, which floats in the page.
   const backdrop = () => {
     if (mode() === 'bar' && barStyle() !== 'aya') return ''
-    if (s().showHomeBackdrop === false) return ''
     return backdropFor(backItem())
   }
-  const placement = () => homeBackdropStyle(s())
-  const bg = () => look().background.slice(0, 7)
 
   const owner = () => ({ serverUrl: getServerUrl(), userId: getUserId() })
   const loadedRows = () => {
@@ -360,19 +281,26 @@ function FullHome(props) {
   // Otherwise the draw starts and the last set stored for these settings shows while it runs. Silo's
   // artwork is signed per session, so a stored set would come back without pictures.
   const primeFeatured = async (remembered, rememberedKey) => {
+    // A set stored before every slide went through the strict filter, or before a rating was blocked, can
+    // still hold a blocked or unrated title. It shows without them and a full set is drawn again.
+    const kept = withoutBlockedOrUnrated(remembered, getActiveParentalFilter())
+    const redraw = kept !== remembered
+    remembered = kept
     if (remembered && remembered.length) {
       cache.memoryCache.featuredItems = remembered
       cache.memoryCache.featuredConfigKey = rememberedKey
       showBar(remembered)
-      fetchFreshFeatured(remembered)
+      fetchFreshFeatured(remembered, redraw)
       return
     }
+    // Every remembered title is now blocked, so none of them stays up while the new set is drawn
+    if (redraw) showBar(remembered)
     const mem = cache.memoryCache
     const held = {}
-    const fresh = fetchFreshFeatured(remembered, false, held)
+    const fresh = fetchFreshFeatured(remembered, redraw, held)
     const key = cache.featuredConfigKey(settings.all())
-    const stored = isSiloServer(getServerUrl()) ? null : await cache.loadMediaBarCache(cache.mediaBarCacheKey(key, owner(), getBlockedRatings()))
-    if (stored && drawKey === key && !(mem.featuredItems && mem.featuredItems.length)) {
+    const stored = isSiloServer(getServerUrl()) ? null : withoutBlockedOrUnrated(await cache.loadMediaBarCache(cache.mediaBarCacheKey(key, owner(), getBlockedRatings())), getActiveParentalFilter())
+    if (stored && stored.length && drawKey === key && !(mem.featuredItems && mem.featuredItems.length)) {
       held.items = stored
       mem.featuredItems = stored
       mem.featuredConfigKey = key
@@ -477,7 +405,7 @@ function FullHome(props) {
   const restore = (rowData) => {
     slots.forEach((slot) => {
       slot.rows = (rowData || []).filter((r) => r._section === slot.section.id)
-      // A section the cache holds nothing for was never loaded when the cache
+      // streamarr-fork: a section the cache holds nothing for was never loaded when the cache
       // was written (rows save as they land). Marking it loaded-empty kept
       // Genres/Networks/Studios off Home for good; leave it to load now.
       slot.started = slot.rows.length > 0
@@ -504,6 +432,7 @@ function FullHome(props) {
     if (!cache.hasDynamicRowConfig(st)) {
       if (mem.rowConfigKey === key && mem.rowData && mem.libraries && mem.featuredItems && cache.isCacheValid(mem.timestamp, cache.CACHE_TTL_VOLATILE)) {
         restore(mem.rowData)
+        // streamarr-fork: after loads the sections the cache didn't hold
         return { g, featured: [mem.featuredItems, mem.featuredConfigKey], after: () => loadSlots(slots.filter((slot) => !slot.started), g).then(() => g === gen && publish()) }
       }
       // Silo's artwork is signed and only known once its item is read in this session, so stored
@@ -529,7 +458,7 @@ function FullHome(props) {
           g,
           featured: [stored.featuredItems, stored.featuredConfigKey],
           after: () => {
-            loadSlots(slots.filter((slot) => !slot.started), g).then(() => g === gen && publish())
+            loadSlots(slots.filter((slot) => !slot.started), g).then(() => g === gen && publish()) // streamarr-fork
             if (!cache.isCacheValid(mem.recentAt, cache.CACHE_TTL_LIBRARIES)) refreshRecentRows()
             if (!cache.isCacheValid(stored.timestamp, cache.CACHE_TTL_VOLATILE)) {
               refreshVolatileData(true)
@@ -733,50 +662,6 @@ function FullHome(props) {
     },
   })
 
-  // The card previews follow the setting and the device gate, and stop whenever the rows leave the
-  // screen (the bar, another page, the screensaver, the app going to the background).
-  const platform = getPlatform()
-  let webosVersion = null
-  let previewFocus = ''
-  const preview = createCardPreview({
-    getSettings: () => settings.all(),
-    api,
-    platform,
-    onPhase: (key, phase, rect) => {
-      const playing = phase === 'playing'
-      const r = playing && rect && rect()
-      batch(() => {
-        setPreviewKey(playing ? key : '')
-        // On whole pixels, or the bands around it leave a seam where the video shows.
-        setCardHole(r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h), r: r.r } : null)
-      })
-    },
-    onActive: (on) => holdScreensaver('preview', on),
-  })
-  const syncPreview = () => {
-    const st = settings.all()
-    const allowed = mediaPreviewAllowedOnDevice({ platform, legacyTizen: isLegacyTizen(), webosVersion, performanceMode: st.performanceMode })
-    const visible = untrack(active) && !cache.appHidden()
-    preview.setEnabled(mediaPreviewMode(st) !== 'off' && allowed && visible && untrack(mode) === 'rows' && !shell.saver && !shell.timesUp)
-    preview.setAudioEnabled(st.previewAudioEnabled !== false)
-  }
-  if (platform === 'webos') {
-    getDeviceCapabilities()
-      .then((caps) => {
-        webosVersion = caps && typeof caps.webosVersion === 'number' ? caps.webosVersion : null
-        syncPreview()
-      })
-      .catch(() => {})
-  }
-  const onCardPreview = (rowKey, card, rect) => {
-    if (card) {
-      previewFocus = `${rowKey}|${card.key}`
-      preview.schedule(previewFocus, card.raw, rect)
-    } else if (previewFocus && previewFocus.indexOf(rowKey + '|') === 0) {
-      preview.cancel(previewFocus)
-    }
-  }
-
   const syncTrailer = () => {
     if (bar && bar.trailer) bar.trailer.sync()
   }
@@ -787,11 +672,11 @@ function FullHome(props) {
   createEffect(
     on(active, (now, was) => {
       syncTrailer()
-      syncPreview()
       party.setActive(now)
       if (!now || was === undefined) return
       store.navSection = 'home'
-      if (stale) applySettings(true)
+      // Blocking a rating doesn't change any setting, so the bar's own key is compared too.
+      if (stale || featuredKey() !== barKey) applySettings(true)
       // The catch-up reads go out once Home has drawn again.
       if (catchUp) catchUp()
       catchUp = afterDraw(getRenderer(), () => {
@@ -805,14 +690,10 @@ function FullHome(props) {
   createEffect(
     on(
       [() => shell.saver, () => shell.timesUp],
-      () => {
-        syncTrailer()
-        syncPreview()
-      },
+      syncTrailer,
       { defer: true },
     ),
   )
-  createEffect(on(mode, syncPreview, { defer: true }))
   // Theme Music on Home Rows plays the settled title's song while the rows have focus, and gives way
   // to the bar's trailer, a card preview with sound and the screensaver.
   const themeOwner = {}
@@ -832,7 +713,6 @@ function FullHome(props) {
         party.setActive(untrack(active))
         clearTimeout(settingsTimer)
         settingsTimer = setTimeout(() => applySettings(false), SETTINGS_DEBOUNCE_MS)
-        syncPreview()
       },
       { defer: true },
     ),
@@ -840,9 +720,7 @@ function FullHome(props) {
   // Opening the app again resumes it where it was left, often on Home, so coming back to the app
   // catches the rows up the same way.
   const offVisible = cache.watchAppVisible((hidden) => {
-    if (hidden) preview.stop('hidden')
-    else refreshVolatileData()
-    syncPreview()
+    if (!hidden) refreshVolatileData()
   })
   const offRefresh = cache.onBrowseRefresh((detail) => {
     if (detail.played) afterPlayback = true
@@ -859,10 +737,8 @@ function FullHome(props) {
     gen++
     clearTimeout(alertTimer)
     clearTimeout(settingsTimer)
-    clearTimeout(backTimer)
     if (catchUp) catchUp()
     party.destroy()
-    preview.stop('unmount')
     offVisible()
     offRefresh()
     cache.cancelPendingCacheSave()
@@ -870,21 +746,14 @@ function FullHome(props) {
 
   onMount(() => {
     store.navSection = 'home'
-    syncPreview()
     load()
   })
 
+  const backdropFocus = createBackdropFocus(setBackItem)
   const onRowFocus = (card, rowKey, index, rowIndex) => {
     setMode('rows')
     loadNear(rowIndex)
-    // Classic rows with the info area hand the title to it, and every other row goes straight to the backdrop.
-    clearTimeout(backTimer)
-    if (bandRow() && detail) detail.focusItem(card.raw)
-    else {
-      // A title the info area still has on its way from a band row would replace this backdrop.
-      if (detail) detail.cancel()
-      backTimer = setTimeout(() => setBackItem(card.raw), BACKDROP_SETTLE_MS)
-    }
+    backdropFocus(card.raw, bandRow(), detail)
   }
   // A collection opens its details, a library its grid, a calendar its month.
   const onRowSeeAll = (row) => {
@@ -898,34 +767,16 @@ function FullHome(props) {
       router.to('/calendar/month')
     }
   }
-  // Seerr rows and the outside lists, for the titles the library doesn't hold. A list title known
-  // only by its IMDb id is found through a Seerr search.
-  const openSeerr = async (it) => {
-    const raw = it._seerrRaw || {}
-    const type = it._seerrType
-    if (type === 'shortcut') return openSeerrShortcut(router, raw.shortcut)
-    if (type === 'genre') return router.to(`/seerr/browse/genre/${raw.mediaType}/${raw.genreId}`, { name: raw.genreName })
-    if (type === 'studio') return router.to(`/seerr/browse/studio/movie/${raw.studioId}`, { name: raw.studioName })
-    if (type === 'network') return router.to(`/seerr/browse/network/tv/${raw.networkId}`, { name: raw.networkName })
-    if (it._seerrLibraryId) return router.to(`/details/${it._seerrLibraryId}`)
-    const mediaType = raw.mediaType || it._seerrMediaType
-    if (raw.mediaId) return router.to(`/seerr/item/${mediaType}/${raw.mediaId}`)
-    let found = raw.imdbId ? await seerrApi.search(raw.imdbId).catch(() => null) : null
-    if (!(found && found.results && found.results.length) && raw.title) found = await seerrApi.search(raw.title).catch(() => null)
-    const match = bestSearchMatch((found && found.results) || [], mediaType)
-    // shortcut: a title Seerr can't find shows a toast rather than a page of its own.
-    if (!match) return toast($L('Not Available'))
-    router.to(`/seerr/item/${match.mediaType === 'tv' || match.mediaType === 'movie' ? match.mediaType : mediaType}/${match.id}`)
-  }
+  // Seerr rows and the outside lists, for the titles the library doesn't hold.
+  const openSeerr = (it) => openSeerrCard(router, it)
   const onRowSelect = (card, rowKey) => {
-    preview.stop('select')
+    rowPreview.stop('select')
     const it = card.raw || {}
     if (it.isRecordingsShortcut) router.to('/recordings')
     else if (it.isLibraryTile) {
       store.navSection = it.Id
       router.to(routeForLibrary(it), { library: it })
-    } else if (it._indieNetwork) router.to('/seerr/browse/indie/tv/youtube', { name: 'YouTube' })
-    else if (it._indiearr) router.to(`/indie/item/${encodeURIComponent(it._indieCandidate.id)}`, { candidate: it._indieCandidate })
+    } else if (openIndieCard(it)) { /* streamarr-fork: YouTube tile and Indiearr cards */ }
     else if (isExternalItem(it)) openSeerr(it)
     else if (rowKey === 'studios') {
       if (it.Name) router.to('/library/all', { studioName: it.Name })
@@ -938,7 +789,7 @@ function FullHome(props) {
     }
   }
   const onBarInfo = (it) => {
-    if (it && it._indiearr) return router.to(`/indie/item/${encodeURIComponent(it._indieCandidate.id)}`, { candidate: it._indieCandidate })
+    if (it && it._indiearr) return openIndieCard(it) // streamarr-fork
     if (isExternalItem(it)) return openSeerr(it)
     const [path, data] = routeForItem(it)
     router.to(path, data)
@@ -984,14 +835,15 @@ function FullHome(props) {
         }
         return false
       }}
-      // Up from the first row goes back to the bar, or to a top navbar when there's no bar.
+      // Up from the first row goes back to the bar, and Up from the bar, or from the rows with no bar,
+      // goes to the nav.
       onUp={() => {
         if (mode() === 'rows' && featured().length && barEnabled()) {
           setMode('bar')
           // Picking from the bar comes back to the bar, and the info area lets go of the title.
           if (detail) detail.clear()
           focusZone()
-        } else if (!look().left) focusNav()
+        } else focusNav()
         return true
       }}
       onDown={() => {
@@ -1016,31 +868,16 @@ function FullHome(props) {
         return false
       }}
     >
-      <view width={1920} height={1080} alpha={bgClear() ? 0 : 1} transition={{ alpha: { duration: 250 } }}>
-        <For each={bgBands()}>
-          {(b) => (
-            <view x={b.x} y={b.y} width={b.w} height={b.h} clipping>
-              <view x={-b.x} y={-b.y} width={1920} height={1080}>
-                <BackdropLayer
-                  url={backdrop()}
-                  placement={placement()}
-                  blur={s().backdropBlurHome}
-                  bg={bg()}
-                  scrim={look().scrim}
-                  instant={b.k !== 'all'}
-                  flat={look().holeCorner}
-                />
-              </view>
-            </view>
-          )}
-        </For>
-        <view>
-          <For each={holeCorners()}>{(c) => <view x={c.x} y={c.y} width={c.r} height={c.r} color={look().holeCorner} shader={c.shader} />}</For>
-        </view>
-      </view>
+      <StackBackdrop
+        url={backdrop()}
+        s={s()}
+        look={look()}
+        hole={hole() || cardHole()}
+        clear={bgClear()}
+      />
 
       <view>
-        <Show when={barComponent(barEnabled() ? (barTree() ? 'tree' : barStyle()) : 'off')} keyed>
+        <Show when={barComponent(barEnabled() ? barStyle() : 'off', barTree())} keyed>
           {(Bar) => (
             <Dynamic
               component={Bar}
@@ -1079,7 +916,7 @@ function FullHome(props) {
             onRowSelect={onRowSelect}
             onRowSeeAll={onRowSeeAll}
             onRowLoadMore={onRowLoadMore}
-            onCardPreview={onCardPreview}
+            onCardPreview={rowPreview.onCardPreview}
             onRowsNear={(cur) => {
               touched = true
               loadNear(cur)

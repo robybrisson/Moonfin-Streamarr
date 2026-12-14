@@ -46,11 +46,19 @@ before changing behaviour.
 
 ## Key source areas
 
-- `src/context/defaultSettings.js` — setting defaults, incl.
-  `streamarrBaseUrl`.
-- `src/state/settingsSync.js` — Moonbase profile sync (server key
-  names differ from local ones; see `SERVER_TO_LOCAL`) and the
-  one-time inherited-state migrations (below).
+Fork logic lives in `src/streamarr/`; upstream files only carry thin hooks
+marked `streamarr-fork` (`git grep -n streamarr-fork`). Keep it that way so
+upstream merges stay easy — see `UPSTREAM_SYNC.md` before syncing or adding
+a feature. New fork code goes in `src/streamarr/` (or another fork-owned
+file), with only a marked hook in the upstream file.
+
+- `src/streamarr/defaultsFork.js` — the fork's setting defaults (incl.
+  `streamarrBaseUrl`) and default Home rows, applied over upstream's
+  `src/context/defaultSettings.js` and `src/utils/homeLayout.js`.
+- `src/streamarr/settingsSyncFork.js` — the fork's changes to Moonbase
+  profile sync (`src/state/settingsSync.js`): device-local keys, the synced
+  `virtualWatched` map, and the one-time inherited-state migrations (below).
+- `src/streamarr/playerStreamarr.js` — stream playback inside the Player.
 - Home rows / browse cache — the fork uses its own cache key
   (`browse_cache_streamarr_v4`); stock Moonfin's cache has no Discover
   rows and would hide them.
@@ -80,7 +88,7 @@ over an existing stock install, not just clean installs.
 
 ```sh
 npm install
-npm run check        # 231 checks — keep them green
+npm run check        # 240 checks — keep them green
 npm run package:webos
 ```
 
@@ -117,6 +125,9 @@ npm run package:webos
 
 - Never push to the upstream `origin` (Moonfin-Client/Smart-TV); work
   on the `streamarr-fork` branch of the fork.
+- Sync with upstream by merging `upstream/main` into a branch off
+  `streamarr-fork`, never by rebasing or squashing; follow
+  `UPSTREAM_SYNC.md`.
 - Never commit credentials, tokens, or personal setup details (real
   LAN IPs, hostnames, home paths). Use placeholders
   (`192.168.1.100`, `/srv/...`).

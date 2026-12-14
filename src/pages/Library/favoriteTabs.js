@@ -3,10 +3,6 @@
 // afterwards.
 
 import {getPrimaryImageId} from '../../utils/helpers';
-import {getActiveParentalFilter} from '../../services/parentalControls';
-import {withoutBlockedOrUnrated} from '../../utils/parentalFilter';
-import {filterDiscoverItems} from '../Seerr/seerrModels';
-import {normalizeMediaItem} from '../../utils/seerrHomeRows';
 
 export const FAVORITE_TABS = [
 	{key: 'movie', label: 'Movies', types: 'Movie', cardType: 'portrait'},
@@ -102,18 +98,6 @@ export const watchlistCards = (libraryItems, requestCards) => {
 		return true;
 	});
 	return [...(libraryItems || []), ...requests];
-};
-
-// The Discover section's cards: Seerr's trending titles, without the ones the library already
-// holds (Seerr's status says so, and `owned` is the library's loaded titles, so a title the
-// server holds but Seerr doesn't know about stays out too), adult titles, or titles a parental
-// filter blocks. Normalized the way the Home rows do it, so the cards open the same details page.
-export const discoverCardsOf = (items, owned) => {
-	const held = new Set((owned || []).map((item) => `${item.Type}:${tmdbIdOf(item)}`));
-	const cards = filterDiscoverItems(items || [])
-		.map(normalizeMediaItem)
-		.filter((card) => !held.has(`${card.Type}:${card._seerrRaw?.mediaId}`));
-	return withoutBlockedOrUnrated(cards, getActiveParentalFilter());
 };
 
 // A square is short of its cell width by the margin the card carries, so the

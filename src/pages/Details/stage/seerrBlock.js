@@ -87,11 +87,11 @@ export const seerrBlock = (sr, { title = true, w = 1142, sectionTitle = false } 
   let chip = null
   if (title && sectionTitle) {
     // Inside one of Premiere's frames, the title takes the frame title's look.
-    const label = $L('About').toUpperCase()
+    const label = $L('About').toUpperCase() // streamarr-fork
     out.texts.push({ k: 'title', x: 0, y: cssShift(23.4), text: label, size: 23.4, font: fontFor(label, 'bold'), color: theme().ob(0.75), lh: 33.46, ls: 3.3 })
     y = 33.46
   } else if (title) {
-    text('title', 0, 0, $L('About'), 36.7, 'regular', theme().accentTitles ? theme().accent : theme().onSurface, 46.6)
+    text('title', 0, 0, $L('About'), 36.7, 'regular', theme().accentTitles ? theme().accent : theme().onSurface, 46.6) // streamarr-fork
     y = 46.6
   }
   if (pieces.chips) {

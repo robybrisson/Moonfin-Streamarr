@@ -1,4 +1,5 @@
-import {modernCardMetrics, compactPosterSize} from './modernCardLayout.js';
+import {modernCardMetrics} from './modernCardLayout.js';
+import {compactPosterSize} from '../../../streamarr/compactRows.js'; // streamarr-fork
 
 const POSTER_SIZE_MULTIPLIERS = {small: 0.8, default: 1, large: 1.2, xlarge: 1.4, grandparents: 2};
 const BASE_SIZES = {portrait: [240, 360], landscape: [384, 216], square: [240, 240], banner: [1168, 216]};
@@ -47,14 +48,14 @@ export const classicShape = (cardType, imageType) => {
 
 // How much of the first row shows along the bottom of the media bar, in design pixels: its
 // title and the top half of its cards. Zero when the setting is off or the bar has no peek.
-// A compact row peeks its stepped-down cards.
+// streamarr-fork: a compact row peeks its stepped-down cards.
 export const rowPeekHeight = (settings, row) => {
 	if (!settings.mediaBarRowPeek || !row || settings.featuredBarStyle === 'banner' || settings.featuredBarStyle === 'off') return 0;
-	const size = row.compact ? compactPosterSize(settings.homeRowsPosterSize) : settings.homeRowsPosterSize
+	const size = row.compact ? compactPosterSize(settings.homeRowsPosterSize) : settings.homeRowsPosterSize // streamarr-fork
 	if (settings.homeRowsStyle !== 'v1') {
-		return MODERN_CARDS_TOP + modernCardMetrics({posterSize: size}).imageHeight / 2;
+		return MODERN_CARDS_TOP + modernCardMetrics({posterSize: size}).imageHeight / 2; // streamarr-fork
 	}
-	const {height} = classicCardSize(classicShape(rowCardType(row, settings), rowImageType(row, settings)), size);
+	const {height} = classicCardSize(classicShape(rowCardType(row, settings), rowImageType(row, settings)), size); // streamarr-fork
 	return CLASSIC_CARDS_TOP + height / 2;
 };
 

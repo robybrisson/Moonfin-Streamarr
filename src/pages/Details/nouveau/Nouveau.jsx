@@ -336,8 +336,8 @@ export default function Nouveau(props) {
     groups.forEach((_, n) => numbers.push(n))
     // The Next Up switch is Classic's and Modern's, so this reads the list it leaves alone.
     const nextUp = (L.nextUp || [])[0]
-    const startAt = L.startAt || nextUp
-    const activeSeason = effectiveSeason(numbers, m.picked, startAt && startAt.ParentIndexNumber)
+    const startAt = L.startAt || nextUp // streamarr-fork: oldest unwatched aired episode
+    const activeSeason = effectiveSeason(numbers, m.picked, startAt && startAt.ParentIndexNumber) // streamarr-fork
     p.pickSeason(activeSeason)
     const seasonTabs = seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label }))
 
@@ -366,7 +366,7 @@ export default function Nouveau(props) {
         logoSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, true),
         fallbackSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, false),
         status,
-        upcoming: (isSeries || isSeason) && shown.upcoming ? d.upcoming : '',
+        upcoming: shown.upcoming ? d.upcoming : '',
         seerrPills: shown.seerr ? d.seerr.statusPills : null,
         meta: nouveauMetaPieces({
           item: it,

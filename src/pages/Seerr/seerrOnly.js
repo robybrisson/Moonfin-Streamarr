@@ -10,6 +10,8 @@ import { libraryIdOf } from '../../utils/seerrTarget.js'
 import { loadRecord } from '../Details/load.js'
 import { makeMissingCollectionItem } from '../Details/seerrMissingCollectionItems.js'
 import { MEDIA_STATUS } from '../../utils/seerrStatus.js'
+import { fillSparseDetails } from '../../streamarr/seerrDetailsFork.js' // streamarr-fork
+import { loadIndieRecord } from '../../streamarr/indieDetails.js' // streamarr-fork
 
 const HELD = [MEDIA_STATUS.AVAILABLE, MEDIA_STATUS.PARTIALLY_AVAILABLE]
 
@@ -58,6 +60,7 @@ export const seerrCollectionItem = (c) => {
 // collection. One Seerr has nothing to say about, such as when it isn't set up, shows as blocked,
 // with no retry.
 export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
+  if (mediaType === 'indie') return loadIndieRecord(mediaId) // streamarr-fork: an Indiearr (YouTube) title
   const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
   if (!seerr || !seerr.available) return { blocked: true }
   if (mediaType === 'person') {
@@ -69,6 +72,7 @@ export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
     return collection ? { item: seerrCollectionItem(collection) } : { blocked: true }
   }
   const type = mediaType === 'tv' ? 'tv' : 'movie'
+  // streamarr-fork: a sparse default-locale detail is refilled in the original language.
   const fetchDetails = (language) => (type === 'tv' ? seerrApi.getTv(mediaId, language) : seerrApi.getMovie(mediaId, language)).catch(() => null)
   const [fetched, user, publicSettings] = await Promise.all([
     fetchDetails(),
@@ -76,21 +80,7 @@ export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
     seerrApi.getPublicSettings().catch(() => null),
   ])
   if (!fetched) return { blocked: true }
-  // TMDB only holds some titles in their original language: the default-locale
-  // detail comes back with no poster, date, genres or plot (Les Engagés du
-  // sucre). Refetch in the original language and fill the gaps.
-  let details = fetched
-  const sparse = !details.posterPath && !details.overview && !(details.genres || []).length
-  if (sparse && details.originalLanguage) {
-    const localized = await fetchDetails(details.originalLanguage)
-    if (localized) {
-      details = { ...details }
-      Object.keys(localized).forEach((k) => {
-        const v = localized[k]
-        if (v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)) details[k] = v
-      })
-    }
-  }
+  const details = await fillSparseDetails(fetched, fetchDetails) // streamarr-fork
   const owned = libraryIdOf(details.mediaInfo)
   if (owned) return loadRecord(owned, null)
   const item = buildSeerrDetailItem(details, type, discoverRegion(user, publicSettings))

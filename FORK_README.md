@@ -8,7 +8,9 @@ while Streamarr also requests it for your library. The Home page is
 Seerr's Discover view, not a list of libraries.
 
 Branch: `streamarr-fork`. Upstream: Moonfin-Client/Smart-TV.
-Checks: `npm run check` (231 checks, all passing at the time of writing).
+Checks: `npm run check` (240 checks, all passing at the time of writing).
+Keeping up with upstream: see [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md). Fork logic lives in
+`src/streamarr/`, and upstream files only carry hooks marked `streamarr-fork`.
 
 ## Screenshots
 
@@ -105,9 +107,11 @@ existing Discover rows by metadata — no separate Indiearr section:
 - The one visible seam: a **YouTube tile** first in the
   Networks row — YouTube is these series' network — opening the
   ranked Indiearr catalogue.
-- Indie title pages (Stage style) carry **Play** (download-first via
-  Indiearr, then play the library episode) and **Add to Library**
-  (follow the series and grab its episodes).
+- An indie title opens on the stock Details page, the same way a
+  title only Seerr knows does, with Season N tabs and episode cards.
+  **Play** downloads first via Indiearr, then plays the library
+  episode; **Add to Library** follows the series. An episode card
+  plays that episode (`src/streamarr/indieDetails.js`).
 - Address auto-derives from the Jellyfin host on port 8904;
   override under **Settings → Account → Indiearr Address**
   (e.g. `http://192.168.1.100:8904`). If Indiearr is offline, Home
@@ -170,7 +174,7 @@ git clone https://github.com/<you>/Moonfin-Streamarr.git
 cd Moonfin-Streamarr
 git checkout streamarr-fork
 npm install
-npm run check        # 231 checks — keep them green
+npm run check        # 240 checks — keep them green
 ```
 
 ## Package

@@ -213,14 +213,17 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     resolveParentCast({ apiClient: api, seasonId, seriesId: data.SeriesId }).then((parentActors) => {
       if (alive() && parentActors && parentActors.length) set({ cast: mergeEpisodePeople({ episodePeople: data.People || [], parentActors }) })
     })
-    const [seasonData, seriesData] = await Promise.all([
+    // streamarr-fork: the show's seasons too, so Seerr's seasons the library lacks join its own (mergedLists).
+    const [seasonData, seriesData, seasonsData] = await Promise.all([
       data.SeriesId && seasonId ? api.getEpisodes(data.SeriesId, seasonId).catch(() => null) : null,
       wantsWholeSeries ? api.getEpisodes(data.SeriesId).catch(() => null) : null,
+      wantsWholeSeries ? api.getSeasons(data.SeriesId).catch(() => null) : null,
     ])
     if (!alive()) return
     const patch = {}
     if (seasonData) patch.episodes = keep(seasonData, fallbackRating)
     if (seriesData) patch.seriesEpisodes = keep(seriesData, fallbackRating)
+    if (seasonsData) patch.seasons = keep(seasonsData, fallbackRating)
     set(patch)
     playback.getNextEpisode(data).then((next) => alive() && set({ nextEpisode: next || null })).catch(() => {})
   }

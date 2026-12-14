@@ -195,7 +195,7 @@ export default function Premiere(props) {
       let whole = false
       if (sec.id === EPISODES_ID) {
         h = refs.episodes
-          ? refs.episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0], w: iw })
+          ? refs.episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.startAt || v.lists.nextUp[0], w: iw }) // streamarr-fork: start on the oldest unwatched aired episode
           : 0
         if (h) epAt = { x: ix, y: inner, show: true }
       } else if (sec.id === TRACKS_ID) {

@@ -1036,8 +1036,9 @@ export default function Details(props) {
   // cleared at once, so a style reading the lists after this call never shows them under another season.
   const pickSeason = (number) => {
     const it = m.item
-    if (!it || it.Type !== 'Series') return
+    if (!it || (it.Type !== 'Series' && it.Type !== 'Episode')) return // streamarr-fork: episode pages read Seerr seasons too
     streamarrDetails.loadVirtualSeason(number) // streamarr-fork: Seerr titles for non-library seasons
+    if (it.Type !== 'Series') return // streamarr-fork: season extras belong to the show page
     const id = seasonWithExtras(m.lists.seasons, number)
     if (id === m.pickedSeason) return
     m.pickedSeason = id
@@ -1084,7 +1085,9 @@ export default function Details(props) {
       if (t === 'BoxSet') return playFromList(untrack(tc).cells.filter((c) => c.kind === 'track').map((c) => c.item), it)
       return playFromList(t === 'Playlist' ? m.shownTracks : m.lists.albumTracks, it)
     }
-    if (it && it._virtual) return onCellLong({ item: it, kind: 'card' }) // streamarr-fork: virtual season/episode cards
+    // streamarr-fork: a virtual episode streams through Streamarr on OK; other virtual cards open their menu.
+    if (it && it._virtual && it.Type === 'Episode' && m.seerr) return modal('openStreamarr', m.seerr, it)
+    if (it && it._virtual) return onCellLong({ item: it, kind: 'card' })
     if (it && it._seerr && it._seerrRaw) return onSeerrCardSelect(it)
     if (cell.kind === 'episode' && t === 'Episode' && it.Id === m.item.Id) return playOwn(shouldResumeTarget(it))
     if (it) open(it)
@@ -1420,6 +1423,7 @@ export default function Details(props) {
   // Marking a whole series or season reaches every episode under it, which the server doesn't report
   // one by one, so the page reads its seasons, episodes and next up again.
   const reloadEpisodes = async (it) => {
+    if (it.Type === 'Episode') return streamarrDetails.reloadEpisodePage(it) // streamarr-fork: episode pages
     if (it.Type !== 'Series' && it.Type !== 'Season') return
     const ctx = m.ctx
     const turn = (m.reloads = (m.reloads || 0) + 1)

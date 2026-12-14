@@ -2,6 +2,8 @@
 // (virtual seasons/episodes with synced watched state), their episode titles fetched from
 // Seerr, and the held-season menu. Moved verbatim out of Details.jsx.
 import * as seerrApi from '../services/seerrApi.js'
+import * as userDataSync from '../services/userDataSync.js'
+import { withoutBlockedItems } from '../services/parentalControls.js'
 import { readVirtualWatched, virtualEpisodeWatched, virtualSeasonWatched } from '../utils/virtualWatched.js'
 
 export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
@@ -12,9 +14,9 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
     // fetch that lands after the viewer moved on is dropped instead of repainting.
     m.shownSeason = number
     const tmdbId = m.seerr && m.seerr.mediaId
-    const inLibrary = (m.lists.seasons || []).some((x) => x.IndexNumber === number)
     m.virtualInfo = m.virtualInfo || {}
-    if (tmdbId && !inLibrary && number > 0 && !m.virtualInfo[number] && !m.virtualFetching?.[number]) {
+    // A library season is read too: the episodes it lacks show beside its own.
+    if (tmdbId && number > 0 && !m.virtualInfo[number] && !m.virtualFetching?.[number]) {
       if (m.virtualPending !== number) {
         if (m.virtualTimer) clearTimeout(m.virtualTimer)
         m.virtualPending = number
@@ -52,14 +54,45 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
   const mergedLists = (L) => {
     const details = m.seerr && m.seerr.details
     const tmdbId = m.seerr && m.seerr.mediaId
-    if (!details || !tmdbId || !Array.isArray(details.seasons) || m.item.Type !== 'Series') return L
+    // A series, or an episode page showing the whole show with its seasons read (load.js)
+    const wholeShow = m.item.Type === 'Series' ||
+      (m.item.Type === 'Episode' && (L.seriesEpisodes || []).length > 0 && (L.seasons || []).length > 0)
+    if (!details || !tmdbId || !Array.isArray(details.seasons) || !wholeShow) return L
     const map = readVirtualWatched()
     const library = new Map((L.seasons || []).map((x) => [x.IndexNumber, x]))
     const seasons = []
     const virtualEpisodes = []
+    const gapEpisodes = []
+    const today = new Date().toISOString().slice(0, 10)
     details.seasons.filter((x) => x.seasonNumber > 0).forEach((x) => {
       const n = x.seasonNumber
-      if (library.has(n)) { seasons.push(library.get(n)); return }
+      if (library.has(n)) {
+        seasons.push(library.get(n))
+        // Episodes Seerr lists that the library's season lacks, once they've aired
+        const held = new Set()
+        ;(L.seriesEpisodes || []).forEach((ep) => {
+          if (ep.ParentIndexNumber !== n || ep.IndexNumber == null) return
+          const last = ep.IndexNumberEnd != null && ep.IndexNumberEnd > ep.IndexNumber ? ep.IndexNumberEnd : ep.IndexNumber
+          for (let k = ep.IndexNumber; k <= last; k++) held.add(k)
+        })
+        ;((m.virtualInfo || {})[n] || []).forEach((ep) => {
+          const e = ep && ep.episodeNumber
+          const aired = String((ep && ep.airDate) || '').slice(0, 10)
+          if (!(e > 0) || held.has(e) || !aired || aired > today) return
+          gapEpisodes.push({
+            Id: `virtual-episode-${tmdbId}-${n}-${e}`, Type: 'Episode',
+            ParentIndexNumber: n, IndexNumber: e,
+            Name: ep.name || `Episode ${e}`,
+            Overview: ep.overview || '',
+            PremiereDate: aired,
+            RunTimeTicks: ep.runtime ? ep.runtime * 600000000 : 0,
+            _virtual: true, _tmdbId: tmdbId,
+            _externalPosterUrl: ep.stillPath ? seerrApi.getImageUrl(ep.stillPath, 'w500') : '',
+            UserData: { Played: virtualEpisodeWatched(map, tmdbId, n, e) },
+          })
+        })
+        return
+      }
       seasons.push({
         Id: `virtual-season-${tmdbId}-${n}`, Type: 'Season', IndexNumber: n,
         Name: x.name || `Season ${n}`, ChildCount: x.episodeCount || 0,
@@ -76,6 +109,7 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
           ParentIndexNumber: n, IndexNumber: e,
           Name: (ep && ep.name) || `Episode ${e}`,
           Overview: (ep && ep.overview) || '',
+          PremiereDate: String((ep ? ep.airDate : x.airDate) || '').slice(0, 10),
           RunTimeTicks: ep && ep.runtime ? ep.runtime * 600000000 : 0,
           _virtual: true, _tmdbId: tmdbId,
           _externalPosterUrl: ep && ep.stillPath ? seerrApi.getImageUrl(ep.stillPath, 'w500') : '',
@@ -85,10 +119,35 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
     })
     ;(L.seasons || []).forEach((x) => { if (!seasons.some((y) => y.IndexNumber === x.IndexNumber)) seasons.push(x) })
     seasons.sort((a, b) => a.IndexNumber - b.IndexNumber)
-    return { ...L, seasons, seriesEpisodes: (L.seriesEpisodes || []).concat(virtualEpisodes) }
+    // Each gap episode goes in before the first of its season's episodes numbered after it
+    const run = (L.seriesEpisodes || []).slice()
+    gapEpisodes.forEach((gap) => {
+      let at = run.findIndex((ep) => ep.ParentIndexNumber === gap.ParentIndexNumber && ep.IndexNumber > gap.IndexNumber)
+      if (at < 0) {
+        let lastOfSeason = -1
+        run.forEach((ep, i) => { if (ep.ParentIndexNumber === gap.ParentIndexNumber) lastOfSeason = i })
+        at = lastOfSeason < 0 ? run.length : lastOfSeason + 1
+      }
+      run.splice(at, 0, gap)
+    })
+    const seriesEpisodes = run.concat(virtualEpisodes)
+    // A show opens on its oldest aired episode not yet watched, whether the library holds it or not.
+    const aired = (ep) => !ep._virtual || (ep.PremiereDate && String(ep.PremiereDate).slice(0, 10) <= today)
+    const startAt = seriesEpisodes
+      .filter((ep) => ep.ParentIndexNumber > 0 && ep.IndexNumber != null)
+      .sort((a, b) => (a.ParentIndexNumber - b.ParentIndexNumber) || (a.IndexNumber - b.IndexNumber))
+      .find((ep) => !(ep.UserData && ep.UserData.Played) && aired(ep)) || null
+    return { ...L, seasons, seriesEpisodes, startAt }
   }
-  const onSeasonLong = (number, onSelectSeason) => {
-    const seasons = (mergedLists(m.lists).seasons || []).filter((x) => x.IndexNumber != null)
+  const onSeasonLong = async (number, onSelectSeason) => {
+    let seasons = (mergedLists(m.lists).seasons || []).filter((x) => x.IndexNumber != null)
+    // An episode page loads its episodes but not the show's seasons, which the menu marks.
+    if (!seasons.some((x) => x.IndexNumber === number) && m.item.Type === 'Episode' && m.item.SeriesId) {
+      const item = m.item
+      const read = await m.api.getSeasons(item.SeriesId).catch(() => null)
+      if (m.item !== item) return
+      seasons = ((read && read.Items) || []).filter((x) => x.IndexNumber != null)
+    }
     const season = seasons.find((x) => x.IndexNumber === number)
     if (!season) return
     const user = store && store.user
@@ -96,5 +155,26 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
     const bulk = seasons.filter((x) => x.IndexNumber <= number && x.IndexNumber > 0)
     modal('openItemMenu', season, { isAdmin, bulkSeasons: bulk.length > 1 ? bulk : null, bulkSeasonNumber: number, onSelectSeason })
   }
-  return { loadVirtualSeason, mergedLists, onSeasonLong }
+  // An episode page shows its season's episodes, and on some styles the whole show's.
+  const reloadEpisodePage = async (it) => {
+    if (!it.SeriesId) return
+    const ctx = m.ctx
+    const turn = (m.reloads = (m.reloads || 0) + 1)
+    const seasonId = it.SeasonId || it.ParentId
+    const [episodes, seriesEpisodes, seasons] = await Promise.all([
+      seasonId ? m.api.getEpisodes(it.SeriesId, seasonId).catch(() => null) : null,
+      m.lists.seriesEpisodes.length ? m.api.getEpisodes(it.SeriesId).catch(() => null) : null,
+      m.lists.seasons.length ? m.api.getSeasons(it.SeriesId).catch(() => null) : null,
+    ])
+    if (turn !== m.reloads) return
+    const read = [episodes, seriesEpisodes, seasons].filter(Boolean)
+    userDataSync.recordFromServer(read.reduce((items, r) => items.concat(r.Items || []), []))
+    const keep = (r) => withoutBlockedItems(r.Items || [], it.OfficialRating)
+    const patch = {}
+    if (episodes) patch.episodes = keep(episodes)
+    if (seriesEpisodes) patch.seriesEpisodes = keep(seriesEpisodes)
+    if (seasons) patch.seasons = keep(seasons)
+    ctx.set(patch)
+  }
+  return { loadVirtualSeason, mergedLists, onSeasonLong, reloadEpisodePage }
 }

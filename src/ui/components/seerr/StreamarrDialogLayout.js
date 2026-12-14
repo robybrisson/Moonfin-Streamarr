@@ -177,9 +177,11 @@ const streamRow = (d, { id, row, x, y, w, stream, focusId, draw = true }) => {
   return h
 }
 
-// The stream-options sheet. s: { title, state ('loading', 'playing', 'list' or 'empty'),
-// episodeLabel, streams: [{ label, detail, isBest }], canPlayBest, progress (live buffering
-// stats while 'playing') }.
+// The stream-options sheet. s: { title, state ('loading', 'playing', 'list', 'empty' or
+// 'raceFailed'), episodeLabel, streams: [{ label, detail, isBest }], canPlayBest, progress (live
+// buffering or race stats while 'playing'), status (the line under the spinner while 'playing'),
+// racing (Play is racing streams: Choose a stream sits by Cancel), reason (why the race failed),
+// bar (0 to 1: how full the start buffer is, or null) }.
 //
 // The body runs twice per render: once to measure (no view — advance y, draw nothing) and
 // once to draw. A series can return hundreds of streams, and laying all of them out twice per
@@ -218,10 +220,29 @@ export const streamDialog = ({ t, s, focusId, scroll, clipBody }) => coreDialog(
       drawButtons([{ id: 'cancel', label: $L('Cancel') }])
     } else if (s.state === 'playing') {
       y += spinnerBox(d, x, y, w, !measuring && onScreen(y - by, SPINNER_H))
-      drawNote($L('Starting stream…'))
+      drawNote(s.status || $L('Starting stream…'))
+      // How full the start buffer is (the leading stream while racing).
+      if (s.bar != null) {
+        y += dp(8)
+        if (!measuring && onScreen(y - by, dp(6))) {
+          d.rect(x, y, w, dp(6), dp(3), white(0.15))
+          if (s.bar > 0) d.rect(x, y, Math.max(dp(6), w * Math.min(1, s.bar)), dp(6), dp(3), t.accent)
+        }
+        y += dp(6) + dp(4)
+      }
       if (s.progress) String(s.progress).split('\n').forEach((line) => drawNote(line))
       y += dp(20)
-      drawButtons([{ id: 'cancel', label: $L('Cancel') }])
+      drawButtons(s.racing
+        ? [{ id: 'cancel', label: $L('Cancel') }, { id: 'chooseStream', label: $L('Choose a stream') }]
+        : [{ id: 'cancel', label: $L('Cancel') }])
+    } else if (s.state === 'raceFailed') {
+      drawNote(s.reason || $L('Streamarr could not start this stream.'))
+      y += dp(20)
+      drawButtons([
+        { id: 'chooseStream', label: $L('Choose a stream'), primary: true, primaryColor: t.accent },
+        { id: 'raceAgain', label: $L('Try again') },
+        { id: 'close', label: $L('Close') },
+      ])
     } else if (s.state === 'empty') {
       drawNote($L('No streams found for this episode.'))
       y += dp(20)

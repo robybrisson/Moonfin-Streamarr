@@ -9,8 +9,10 @@ import { Glows, Icons, Imgs, Rects, Texts, oneLine } from './draw.jsx'
 import { router } from '../../../app/router.js'
 
 // The Streamarr stream-options sheet on a details page: it picks the episode (the next missing
-// monitored one for a series, S01E01 when nothing says otherwise), lists Streamarr's streams
-// with the auto-pick badged, and plays the chosen one — a library file through the normal player
+// monitored one for a series, S01E01 when nothing says otherwise) and at once asks Streamarr to
+// play with no stream chosen, which races the best few releases as the indexers answer and keeps
+// the fastest (the sheet shows each one live). Choose a stream opens the list instead: Streamarr's
+// streams with the auto-pick badged, and plays the chosen one — a library file through the normal player
 // route, or a stream through /player/streamarr with the ranked list along for Try next stream.
 // It opens on mount from its props: `seerr` (the page's Seerr overlay), `item`. It calls
 // onStreamarrRefresh() after playback starts, and onStreamarrClose() when it's done. A Streamarr
@@ -39,7 +41,9 @@ export default function StreamarrSheets(props) {
   const imdbId = overlay.imdbId || externalIds.imdbId || (item.ProviderIds && item.ProviderIds.Imdb) || item._seerrImdbId || null
   const tvdbId = media.tvdbId != null ? media.tvdbId : externalIds.tvdbId != null ? externalIds.tvdbId : item.ProviderIds && item.ProviderIds.Tvdb != null ? Number(item.ProviderIds.Tvdb) : null
   const tmdbId = overlay.mediaId || null
-  const title = item.Name || details.title || details.name || null
+  // An episode searches by its show's name, not its own
+  const isEpisodeItem = item.Type === 'Episode' && item.ParentIndexNumber > 0 && item.IndexNumber > 0
+  const title = (isEpisodeItem ? item.SeriesName || details.name || details.title : item.Name || details.title || details.name) || null
 
   const done = () => {
     S.dialog = null
@@ -60,6 +64,8 @@ export default function StreamarrSheets(props) {
   const pickEpisode = async () => {
     const fallback = { season: 1, episode: 1, title: null }
     if (!isTv()) return fallback
+    // Opened on an episode: that one
+    if (isEpisodeItem) return { season: item.ParentIndexNumber, episode: item.IndexNumber, title: item.Name || null }
     if (!tvdbId) return fallback
     const list = await streamarrApi.episodes(tvdbId).catch(() => null)
     if (!Array.isArray(list) || !list.length) return fallback
@@ -86,6 +92,65 @@ export default function StreamarrSheets(props) {
     g.season = ep.season
     g.episode = ep.episode
     g.episodeTitle = ep.title
+    race(g)
+  }
+
+  // Play with no stream chosen: Streamarr races the best few as they come in and keeps the
+  // fastest. The sheet shows the race (then the winner's buffer) until it can play.
+  const race = async (g) => {
+    if (!alive || S.dialog !== g) return
+    S.busy = true
+    g.racing = true
+    g.state = 'playing'
+    g.focus = 'cancel'
+    g.status = $L('Testing streams to find one that starts soon and keeps playing…')
+    g.progress = ''
+    g.bar = null
+    render()
+    const result = await streamarrApi.playAndWait({
+      imdb: imdbId, tvdbId, season: isTv() ? g.season : undefined, episode: isTv() ? g.episode : undefined, title, tmdbId,
+      movie: !isTv(),
+    }, {
+      cancelled: () => !alive || S.dialog !== g || !g.racing,
+      onProgress: (st) => {
+        if (!alive || S.dialog !== g || !g.racing) return
+        const r = st && st.race
+        if (r && r.phase !== 'picked') {
+          g.progress = streamarrApi.raceLines(r).join('\n')
+          g.bar = streamarrApi.bufferFraction({ race: r })
+        } else {
+          if (r && r.winner) g.status = $L('Found one. Buffering {name}…').replace('{name}', r.winner)
+          const lines = streamarrApi.bufferLines((st && st.live) || null)
+          g.progress = [lines.connected, lines.buffer].filter(Boolean).join('\n')
+          g.bar = streamarrApi.bufferFraction((st && st.live) || null)
+        }
+        render()
+      },
+    }).catch(() => null)
+    if (!alive || S.dialog !== g || !g.racing) return
+    S.busy = false
+    g.racing = false
+    if (result && (result.stream_url || result.url || result.jellyfin_item_id || (result.playback && result.playback.item_id) || result.already_owned)) {
+      return start(g, result, null, -1)
+    }
+    // The race came up empty: race again, or pick one by hand.
+    g.state = 'raceFailed'
+    g.reason = streamarrApi.errorMessage()
+    g.focus = 'raceAgain'
+    render()
+  }
+
+  // The old flow: list the streams to pick from (Choose a stream).
+  const listStreams = async (g) => {
+    if (!alive || S.dialog !== g) return
+    S.busy = false
+    g.racing = false
+    g.state = 'loading'
+    g.focus = 'cancel'
+    g.progress = ''
+    g.bar = null
+    g.status = ''
+    render()
     const found = await streamarrApi.streams({ imdb: imdbId, season: isTv() ? ep.season : undefined, episode: isTv() ? ep.episode : undefined, title, movie: !isTv(), tmdbId }).catch(() => null)
     if (!alive || S.dialog !== g) return
     if (!found || !Array.isArray(found.streams)) return showUnavailable(streamarrApi.errorMessage())
@@ -123,6 +188,7 @@ export default function StreamarrSheets(props) {
     // has buffered enough, showing live stats, so a slow torrent no longer hits the request
     // timeout. Cancel (the sheet closing or moving on) stops the wait.
     g.progress = ''
+    g.bar = null
     const result = await streamarrApi.playAndWait({
       imdb: imdbId, tvdbId, season: isTv() ? g.season : undefined, episode: isTv() ? g.episode : undefined, title, tmdbId,
       infoHash: stream && (stream.infoHash || stream.info_hash),
@@ -134,11 +200,18 @@ export default function StreamarrSheets(props) {
         // Two lines: who's connected and the speed, then the buffer still to go.
         const lines = streamarrApi.bufferLines((st && st.live) || null)
         g.progress = [lines.connected, lines.buffer].filter(Boolean).join('\n')
+        g.bar = streamarrApi.bufferFraction((st && st.live) || null)
         render()
       },
     }).catch(() => null)
     S.busy = false
     if (!alive || S.dialog !== g) return
+    start(g, result, (g.raw || [])[index] || {}, index)
+  }
+
+  // Opens the player for a play answer: a library file through the normal route, a stream through
+  // /player/streamarr. chosenRaw/index: the stream picked from the list (null/-1 after a race).
+  const start = (g, result, chosenRaw, index) => {
     const streamUrl = result && (result.stream_url || result.url)
     const jellyfinItemId = result && (result.jellyfin_item_id || (result.playback && result.playback.item_id))
     if (result && result.already_owned && !jellyfinItemId) {
@@ -151,8 +224,8 @@ export default function StreamarrSheets(props) {
       if (!streamUrl && jellyfinItemId) {
         router.to(`/player/${jellyfinItemId}`)
       } else {
-        const raw = g.raw || []
-        const chosenRaw = raw[index] || {}
+        const raw = index >= 0 ? g.raw || [] : []
+        const picked = chosenRaw || {}
         router.to('/player/streamarr', {
           streamarr: {
             url: streamUrl,
@@ -165,12 +238,12 @@ export default function StreamarrSheets(props) {
             imdbId,
             tmdbId,
             mediaType: overlay.mediaType,
-            group: chosenRaw.group || null,
-            quality: chosenRaw.resolution || null,
+            group: picked.group || null,
+            quality: picked.resolution || null,
             durationSeconds: null,
             source: 'stream',
             streams: raw.map((s) => ({ infoHash: s.infoHash || s.info_hash, resolution: s.resolution || null, seeders: s.seeders != null ? s.seeders : null, size_bytes: s.size_bytes != null ? s.size_bytes : null, group: s.group || null })),
-            streamIndex: index,
+            streamIndex: index >= 0 ? index : 0,
           },
         })
       }
@@ -205,12 +278,27 @@ export default function StreamarrSheets(props) {
         message: g.message || $L('Streamarr could not be reached. Check that it is running and the Streamarr URL in Settings is right.'),
         focusId, actions: [{ id: 'close', label: $L('Close') }],
       })
+    } else if (g && g.kind === 'streams' && (g.state === 'raceFailed' || g.state === 'empty')) {
+      // Nothing to play: Moonfin's own alert (title, message, text buttons along the bottom),
+      // where only the focused button is highlighted, rather than the sheet with a filled button.
+      const episodeLabel = isTv() && g.season ? `S${pad2(g.season)}E${pad2(g.episode)}` : ''
+      const what = [title, episodeLabel].filter(Boolean).join(' ')
+      const failed = g.state === 'raceFailed'
+      const why = failed ? g.reason || $L('None of the streams started in time.') : isTv() ? $L('No streams found for this episode.') : $L('No streams found for this title.')
+      b = coreAlert({
+        t, focusId,
+        title: failed ? $L('No stream started') : $L('No streams found'),
+        message: what ? `${what}: ${why}` : why,
+        actions: failed
+          ? [{ id: 'close', label: $L('Close') }, { id: 'raceAgain', label: $L('Try again') }, { id: 'chooseStream', label: $L('Choose a stream') }]
+          : [{ id: 'close', label: $L('Close') }],
+      })
     } else if (g && g.kind === 'streams') {
       const episodeLabel = isTv() && g.season ? `S${pad2(g.season)}E${pad2(g.episode)}${g.episodeTitle ? ` — ${g.episodeTitle}` : ''}` : ''
       b = scrolled((scroll) =>
         streamDialog({
           t, focusId, scroll, clipBody: true,
-          s: { title: title || $L('Streamarr'), state: g.state, episodeLabel, streams: g.streams, canPlayBest: g.bestIndex >= 0, progress: g.progress || '' },
+          s: { title: title || $L('Streamarr'), state: g.state, episodeLabel, streams: g.streams, canPlayBest: g.bestIndex >= 0, progress: g.progress || '', bar: g.bar == null ? null : g.bar, status: g.status || '', racing: !!g.racing, reason: g.reason || '' },
         }),
       )
     }
@@ -264,9 +352,12 @@ export default function StreamarrSheets(props) {
     if (g.kind === 'error') return done()
     if (g.kind !== 'streams') return
     if (f === 'cancel' || f === 'close') {
-      if (S.busy) return
+      if (S.busy && !g.racing) return
+      S.busy = false
       return done()
     }
+    if (f === 'chooseStream') return listStreams(g)
+    if (f === 'raceAgain') return race(g)
     if (f === 'playBest') return play(g.bestIndex)
     if (f && f.indexOf('stream:') === 0) return play(Number(f.slice(7)))
   }
@@ -305,7 +396,8 @@ export default function StreamarrSheets(props) {
         return true
       }}
       onBack={() => {
-        if (S.busy) return true
+        if (S.busy && !(S.dialog && S.dialog.racing)) return true
+        S.busy = false
         done()
         return true
       }}

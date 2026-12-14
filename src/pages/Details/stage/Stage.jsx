@@ -183,7 +183,7 @@ export default function Stage(props) {
         y += factsH
       } else setFacts(NONE)
       const episodes = refs.episodes
-      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0] }
+      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.startAt || v.lists.nextUp[0] } // streamarr-fork: start on the oldest unwatched aired episode
       let epAt = { ...NONE, left: true }
       if ((it.Type === 'Series' || it.Type === 'Season') && episodes) {
         const h = episodes.draw({ ...epData, w: bw })

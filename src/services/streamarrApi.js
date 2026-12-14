@@ -11,8 +11,12 @@ export { DEFAULT_PORT, LEGACY_DEFAULT_URL, configuredBaseUrl, derivedBaseUrl } f
 
 const TIMEOUT_MS = 15000
 
-// How long playAndWait / resolveAndWait poll a buffering job before giving up.
-const WAIT_TIMEOUT_MS = 180000
+// How long playAndWait / resolveAndWait poll a buffering job before giving up. Longer than the
+// server ever takes, so the server always has the last word: a race runs up to 5 minutes
+// (race_max_seconds), then the winner buffers up to 2 more and Jellyfin picks it up. Giving up
+// at 3 minutes showed "did not start in time" while the race was still going, and the stream
+// it then found played to nobody.
+const WAIT_TIMEOUT_MS = 480000
 const POLL_MS = 1500
 
 export const baseUrl = () => configuredBaseUrl(settings.all().streamarrBaseUrl) || derivedBaseUrl(getServerUrl())

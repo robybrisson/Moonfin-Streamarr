@@ -1442,8 +1442,15 @@ export default function Details(props) {
       .find((ep) => !(ep.UserData && ep.UserData.Played) && aired(ep)) || null
     return { ...L, seasons, seriesEpisodes, startAt }
   }
-  const onSeasonLong = (number, onSelectSeason) => {
-    const seasons = (mergedLists(m.lists).seasons || []).filter((x) => x.IndexNumber != null)
+  const onSeasonLong = async (number, onSelectSeason) => {
+    let seasons = (mergedLists(m.lists).seasons || []).filter((x) => x.IndexNumber != null)
+    // An episode page loads its episodes but not the show's seasons, which the menu marks.
+    if (!seasons.some((x) => x.IndexNumber === number) && m.item.Type === 'Episode' && m.item.SeriesId) {
+      const item = m.item
+      const read = await m.api.getSeasons(item.SeriesId).catch(() => null)
+      if (m.item !== item) return
+      seasons = ((read && read.Items) || []).filter((x) => x.IndexNumber != null)
+    }
     const season = seasons.find((x) => x.IndexNumber === number)
     if (!season) return
     const user = store && store.user
@@ -1547,9 +1554,29 @@ export default function Details(props) {
     reloadEpisodes(target ? m.item : it)
     browseRefresh({})
   }
+  // An episode page shows its season's episodes, and on some styles the whole show's.
+  const reloadEpisodePage = async (it) => {
+    if (!it.SeriesId) return
+    const ctx = m.ctx
+    const turn = (m.reloads = (m.reloads || 0) + 1)
+    const seasonId = it.SeasonId || it.ParentId
+    const [episodes, seriesEpisodes] = await Promise.all([
+      seasonId ? m.api.getEpisodes(it.SeriesId, seasonId).catch(() => null) : null,
+      m.lists.seriesEpisodes.length ? m.api.getEpisodes(it.SeriesId).catch(() => null) : null,
+    ])
+    if (turn !== m.reloads) return
+    const read = [episodes, seriesEpisodes].filter(Boolean)
+    userDataSync.recordFromServer(read.reduce((items, r) => items.concat(r.Items || []), []))
+    const keep = (r) => withoutBlockedItems(r.Items || [], it.OfficialRating)
+    const patch = {}
+    if (episodes) patch.episodes = keep(episodes)
+    if (seriesEpisodes) patch.seriesEpisodes = keep(seriesEpisodes)
+    ctx.set(patch)
+  }
   // Marking a whole series or season reaches every episode under it, which the server doesn't report
   // one by one, so the page reads its seasons, episodes and next up again.
   const reloadEpisodes = async (it) => {
+    if (it.Type === 'Episode') return reloadEpisodePage(it)
     if (it.Type !== 'Series' && it.Type !== 'Season') return
     const ctx = m.ctx
     const turn = (m.reloads = (m.reloads || 0) + 1)

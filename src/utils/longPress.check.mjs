@@ -22,8 +22,21 @@ createRoot((dispose) => {
   hold.start('b', long)
   assert.equal(timers.size, 1, 'the hold ignores its repeats')
   assert.equal(hold.end(short), true)
+  assert.deepEqual(seen, [], 'a short press waits out the release gap')
+  assert.equal(timers.size, 1, 'only the gap is timed, not the hold')
+  fire()
   assert.deepEqual(seen.splice(0), [['short', 'a']])
   assert.equal(timers.size, 0)
+
+  // An IR remote's hold: press/release pairs. A press back on the same target is the same hold.
+  hold.start('f', long)
+  assert.equal(hold.end(short), true)
+  hold.start('f', long)
+  assert.equal(timers.size, 1, 'the gap is dropped and the hold timed again')
+  fire()
+  assert.deepEqual(seen.splice(0), [['long', 'f']], 'it ends as a long press, never a short one')
+  assert.equal(hold.end(short), true)
+  assert.deepEqual(seen, [])
 
   hold.start('c', long)
   fire()

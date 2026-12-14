@@ -77,12 +77,14 @@ export const discover = async (limit = 200) => {
 export const follow = (candidateId) =>
   request('/api/follow', { method: 'POST', body: { candidate_id: candidateId } })
 
-// Download-first: the server grabs the episode before answering, so this can
-// take a while on a first play. Long timeout; caller shows progress text.
-export const play = (candidateId, season, episode) =>
+// An episode Indiearr has downloaded answers with its library path. One it hasn't answers,
+// with `stream`, a live stream (status "streaming", stream_url) a few seconds in, and the
+// library copy downloads behind it; without `stream` the server downloads before answering.
+// Long timeout for that; caller shows progress text.
+export const play = (candidateId, season, episode, { stream = false } = {}) =>
   request('/api/play', {
     method: 'POST',
-    body: { candidate_id: candidateId, ...(season != null ? { season, episode } : {}) },
+    body: { candidate_id: candidateId, ...(season != null ? { season, episode } : {}), ...(stream ? { stream: true } : {}) },
     timeoutMs: 10 * 60 * 1000,
   })
 

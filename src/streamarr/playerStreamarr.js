@@ -113,11 +113,13 @@ export function createStreamarrPlayer(ctx) {
     my.isHdr = false
     s.hdr = false
     s.osdHead = headFor(item)
+    // Torrents are served as files (mkv); an Indiearr YouTube stream is an HLS playlist.
+    const hls = /\.m3u8(\?|$)/.test(streamState.url || '')
     const info = {
       url: streamState.url,
-      mimeType: 'video/x-matroska',
+      mimeType: hls ? 'application/x-mpegURL' : 'video/x-matroska',
       playMethod: 'DirectPlay',
-      mediaSource: { Container: 'mkv' },
+      mediaSource: { Container: hls ? 'ts' : 'mkv' },
       runTimeTicks: item.RunTimeTicks,
     }
     my.info = info
@@ -271,6 +273,8 @@ export function createStreamarrPlayer(ctx) {
   const ownsAdjacent = (item) => !!(item._streamarr && item.Type === 'Episode')
   async function adjacent(item, step) {
     const st = item._streamarr
+    // An Indiearr YouTube stream has no Streamarr next episode to ask for.
+    if (st.source === 'indiearr') return null
     const episode = (item.IndexNumber != null ? item.IndexNumber : st.episode || 0) + step
     if (episode < 1) return null
     try {

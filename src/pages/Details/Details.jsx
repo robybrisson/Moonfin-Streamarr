@@ -1033,7 +1033,7 @@ export default function Details(props) {
   // cleared at once, so a style reading the lists after this call never shows them under another season.
   const pickSeason = (number) => {
     const it = m.item
-    if (!it || it.Type !== 'Series') return
+    if (!it || (it.Type !== 'Series' && it.Type !== 'Episode')) return
     // A non-library season's episode titles/stills come from Seerr, once per season.
     // Debounced: scrubbing across seasons must not fetch/render each one passed, and a
     // fetch that lands after the viewer moved on is dropped instead of repainting.
@@ -1071,6 +1071,8 @@ export default function Details(props) {
       m.virtualPending = null
       m.virtualToken = (m.virtualToken || 0) + 1
     }
+    // Season extras belong to the show page.
+    if (it.Type !== 'Series') return
     const id = seasonWithExtras(m.lists.seasons, number)
     if (id === m.pickedSeason) return
     m.pickedSeason = id
@@ -1360,7 +1362,10 @@ export default function Details(props) {
   const mergedLists = (L) => {
     const details = m.seerr && m.seerr.details
     const tmdbId = m.seerr && m.seerr.mediaId
-    if (!details || !tmdbId || !Array.isArray(details.seasons) || m.item.Type !== 'Series') return L
+    // A series, or an episode page showing the whole show with its seasons read (load.js)
+    const wholeShow = m.item.Type === 'Series' ||
+      (m.item.Type === 'Episode' && (L.seriesEpisodes || []).length > 0 && (L.seasons || []).length > 0)
+    if (!details || !tmdbId || !Array.isArray(details.seasons) || !wholeShow) return L
     const map = readVirtualWatched()
     const library = new Map((L.seasons || []).map((x) => [x.IndexNumber, x]))
     const seasons = []
@@ -1560,17 +1565,19 @@ export default function Details(props) {
     const ctx = m.ctx
     const turn = (m.reloads = (m.reloads || 0) + 1)
     const seasonId = it.SeasonId || it.ParentId
-    const [episodes, seriesEpisodes] = await Promise.all([
+    const [episodes, seriesEpisodes, seasons] = await Promise.all([
       seasonId ? m.api.getEpisodes(it.SeriesId, seasonId).catch(() => null) : null,
       m.lists.seriesEpisodes.length ? m.api.getEpisodes(it.SeriesId).catch(() => null) : null,
+      m.lists.seasons.length ? m.api.getSeasons(it.SeriesId).catch(() => null) : null,
     ])
     if (turn !== m.reloads) return
-    const read = [episodes, seriesEpisodes].filter(Boolean)
+    const read = [episodes, seriesEpisodes, seasons].filter(Boolean)
     userDataSync.recordFromServer(read.reduce((items, r) => items.concat(r.Items || []), []))
     const keep = (r) => withoutBlockedItems(r.Items || [], it.OfficialRating)
     const patch = {}
     if (episodes) patch.episodes = keep(episodes)
     if (seriesEpisodes) patch.seriesEpisodes = keep(seriesEpisodes)
+    if (seasons) patch.seasons = keep(seasons)
     ctx.set(patch)
   }
   // Marking a whole series or season reaches every episode under it, which the server doesn't report

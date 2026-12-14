@@ -5,87 +5,34 @@ import {onCleanup} from 'solid-js';
 export const LONG_PRESS_MS = 600;
 
 // OK held on one target. Held for LONG_PRESS_MS it runs the long action once, and the release
-// after that does nothing. Released sooner it runs the short action, RELEASE_GAP_MS after the
-// release: IR remotes (Sofabaton) send a held OK as press/release pairs about 100ms apart, not one
-// long press, so a press back on the same target within the gap carries the hold on, counted from
-// its first press. Key repeats during the hold are dropped, and the timers stop with the component.
-export const RELEASE_GAP_MS = 250;
+// after that does nothing. Released sooner it runs the short action. Key repeats during the hold
+// are dropped, and the timer stops with the component.
 export const holdPress = () => {
 	let held = null;
-	let down = false;
 	let fired = false;
-	let since = 0;
 	let timer = null;
-	let shortTimer = null;
-	let pendingShort = null;
-	const stop = () => {
-		clearTimeout(timer);
-		clearTimeout(shortTimer);
-		timer = null;
-		shortTimer = null;
-	};
 	const cancel = () => {
-		stop();
+		clearTimeout(timer);
 		held = null;
-		down = false;
-		pendingShort = null;
 	};
-	onCleanup(stop);
-	const arm = (target, onLong, wait) => {
-		timer = setTimeout(() => {
-			timer = null;
-			clearTimeout(shortTimer);
-			shortTimer = null;
-			pendingShort = null;
-			fired = true;
-			onLong(target);
-		}, Math.max(0, wait));
-	};
+	onCleanup(() => clearTimeout(timer));
 	return {
 		cancel,
 		start: (target, onLong) => {
-			if (held && down) return;
-			// Back on the same target within the gap: the same hold, still timed from its first press
-			if (held === target && !fired && pendingShort) {
-				clearTimeout(shortTimer);
-				shortTimer = null;
-				pendingShort = null;
-				down = true;
-				arm(target, onLong, LONG_PRESS_MS - (Date.now() - since));
-				return;
-			}
-			// Another target's short press still waiting goes through first
-			if (pendingShort) {
-				const run = pendingShort;
-				cancel();
-				run();
-			}
-			stop();
+			if (held) return;
 			held = target;
-			down = true;
 			fired = false;
-			since = Date.now();
-			arm(target, onLong, LONG_PRESS_MS);
+			timer = setTimeout(() => {
+				fired = true;
+				onLong(target);
+			}, LONG_PRESS_MS);
 		},
 		// False when nothing is held, so the release goes on to whatever handles it next.
 		end: (onShort) => {
-			if (!held || !down) return false;
-			down = false;
-			clearTimeout(timer);
-			timer = null;
-			if (fired) {
-				held = null;
-				return true;
-			}
 			const target = held;
-			pendingShort = () => onShort(target);
-			shortTimer = setTimeout(() => {
-				const run = pendingShort;
-				shortTimer = null;
-				pendingShort = null;
-				held = null;
-				if (run) run();
-			}, RELEASE_GAP_MS);
+			if (!target) return false;
+			cancel();
+			if (!fired) onShort(target);
 			return true;
 		}
 	};

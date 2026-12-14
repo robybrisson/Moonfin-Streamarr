@@ -16,11 +16,9 @@ export const holdGuard = (held, now = () => Date.now()) => {
       if (fresh) waiting = false
       return !fresh
     },
-    // An IR remote's held OK is press/release pairs, so a release alone doesn't end the hold:
-    // the next press counts only after a pause no repeat leaves.
     up() {
       if (!waiting) return false
-      last = now()
+      waiting = false
       return true
     },
   }

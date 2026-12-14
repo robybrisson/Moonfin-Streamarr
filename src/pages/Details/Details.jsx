@@ -968,6 +968,7 @@ export default function Details(props) {
     else if (dir === 'right' && untrack(un).show) focusZone('upnext')
   }
   const onActionLong = (id, target) => {
+    if (streamarrDetails.indieAction(id)) return // streamarr-fork
     m.actTarget = target && m.item && target.Id !== m.item.Id ? target : null
     // streamarr-fork: a long press on Add to library opens the full request sheet instead of quick-submitting.
     if (id === 'seerrRequest' || id === 'seerrRequest4k') {
@@ -1085,7 +1086,9 @@ export default function Details(props) {
       if (t === 'BoxSet') return playFromList(untrack(tc).cells.filter((c) => c.kind === 'track').map((c) => c.item), it)
       return playFromList(t === 'Playlist' ? m.shownTracks : m.lists.albumTracks, it)
     }
-    // streamarr-fork: a virtual episode streams through Streamarr on OK; other virtual cards open their menu.
+    // streamarr-fork: an Indiearr episode plays; another virtual episode streams through Streamarr on OK;
+    // other virtual cards open their menu.
+    if (it && it._virtual && streamarrDetails.indiePlayEpisode(it)) return
     if (it && it._virtual && it.Type === 'Episode' && m.seerr) return modal('openStreamarr', m.seerr, it)
     if (it && it._virtual) return onCellLong({ item: it, kind: 'card' })
     if (it && it._seerr && it._seerrRaw) return onSeerrCardSelect(it)
@@ -1145,6 +1148,7 @@ export default function Details(props) {
   // answers of the modal it opens go to that. Every other style leaves it out.
   const runAction = (id, target) => {
     if (!m.item) return
+    if (streamarrDetails.indieAction(id)) return // streamarr-fork: Play and Add to library on an Indiearr title
     m.actTarget = target && target.Id !== m.item.Id ? target : null
     const tg = m.actTarget
     const it = tg || m.item

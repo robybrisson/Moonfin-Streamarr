@@ -15,6 +15,7 @@ import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { streamingProviders as providersFor, streamingRegion } from '../../utils/seerrStreaming.js'
 import { IDLE, bestSearchMatch, isSeerrOnlyItem, isSeriesPart, seerrTargetFor, seriesTargetFrom } from '../../utils/seerrTarget.js'
 import { isPartRequestable } from '../Seerr/collectionParts.js'
+import { indieOverlay, isIndieItem } from '../../streamarr/indieDetails.js' // streamarr-fork
 
 const IDLE_OVERLAY = {
   isActive: false, loading: false, details: null, statusPills: [], seasonMarkers: new Map(), similarCards: [], recommendationCards: [],
@@ -105,6 +106,7 @@ const collectionOverlay = async (item, seerr) => {
 }
 
 const loadSeerrSide = async (item, showsSection) => {
+  if (isIndieItem(item)) return indieOverlay(item, idleSeerr()) // streamarr-fork: an Indiearr (YouTube) title
   const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
   if (!seerr || !seerr.available || item.Type === 'Person') return idleSeerr()
   if (item._seerrMediaType === 'collection') return collectionOverlay(item, seerr)

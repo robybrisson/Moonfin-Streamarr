@@ -5,6 +5,7 @@ import * as seerrApi from '../services/seerrApi.js'
 import * as userDataSync from '../services/userDataSync.js'
 import { withoutBlockedItems } from '../services/parentalControls.js'
 import { readVirtualWatched, virtualEpisodeWatched, virtualSeasonWatched } from '../utils/virtualWatched.js'
+import { createIndieActions } from './indieDetails.js'
 
 export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
   // Called from pickSeason with the season the viewer moved to.
@@ -13,6 +14,7 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
     // Debounced: scrubbing across seasons must not fetch/render each one passed, and a
     // fetch that lands after the viewer moved on is dropped instead of repainting.
     m.shownSeason = number
+    if (m.seerr && m.seerr.indie) return // an Indiearr title's episodes all came with its page
     const tmdbId = m.seerr && m.seerr.mediaId
     m.virtualInfo = m.virtualInfo || {}
     // A library season is read too: the episodes it lacks show beside its own.
@@ -100,7 +102,7 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
         _externalPosterUrl: x.posterPath ? seerrApi.getImageUrl(x.posterPath, 'w342') : '',
         UserData: { Played: virtualSeasonWatched(map, tmdbId, n) },
       })
-      const info = (m.virtualInfo || {})[n]
+      const info = (details.indieSeasons && details.indieSeasons[n]) || (m.virtualInfo || {})[n]
       const count = info ? info.length : x.episodeCount || 0
       for (let e = 1; e <= count; e++) {
         const ep = info && info[e - 1]
@@ -112,7 +114,8 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
           PremiereDate: String((ep ? ep.airDate : x.airDate) || '').slice(0, 10),
           RunTimeTicks: ep && ep.runtime ? ep.runtime * 600000000 : 0,
           _virtual: true, _tmdbId: tmdbId,
-          _externalPosterUrl: ep && ep.stillPath ? seerrApi.getImageUrl(ep.stillPath, 'w500') : '',
+          _externalPosterUrl: ep && ep.stillPath ? (/^https?:/.test(ep.stillPath) ? ep.stillPath : seerrApi.getImageUrl(ep.stillPath, 'w500')) : '',
+          _indie: Boolean(details.indieSeasons),
           UserData: { Played: virtualEpisodeWatched(map, tmdbId, n, e) },
         })
       }
@@ -176,5 +179,6 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
     if (seasons) patch.seasons = keep(seasons)
     ctx.set(patch)
   }
-  return { loadVirtualSeason, mergedLists, onSeasonLong, reloadEpisodePage }
+  const indie = createIndieActions({ m, paintSoon })
+  return { loadVirtualSeason, mergedLists, onSeasonLong, reloadEpisodePage, indieAction: indie.action, indiePlayEpisode: indie.playEpisode }
 }

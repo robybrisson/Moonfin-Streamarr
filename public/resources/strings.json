@@ -3522,5 +3522,10 @@
     "almost ready": "almost ready",
     "waiting for data": "waiting for data",
     "about {m}m {s}s to go": "about {m}m {s}s to go",
-    "about {s}s to go": "about {s}s to go"
+    "about {s}s to go": "about {s}s to go",
+    "Downloading episode…": "Downloading episode…",
+    "Adding to library…": "Adding to library…",
+    "Added to library": "Added to library",
+    "Add to Library": "Add to Library",
+    "views": "views"
 }

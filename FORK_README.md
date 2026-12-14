@@ -107,9 +107,11 @@ existing Discover rows by metadata — no separate Indiearr section:
 - The one visible seam: a **YouTube tile** first in the
   Networks row — YouTube is these series' network — opening the
   ranked Indiearr catalogue.
-- Indie title pages (Stage style) carry **Play** (download-first via
-  Indiearr, then play the library episode) and **Add to Library**
-  (follow the series and grab its episodes).
+- An indie title opens on the stock Details page, the same way a
+  title only Seerr knows does, with Season N tabs and episode cards.
+  **Play** downloads first via Indiearr, then plays the library
+  episode; **Add to Library** follows the series. An episode card
+  plays that episode (`src/streamarr/indieDetails.js`).
 - Address auto-derives from the Jellyfin host on port 8904;
   override under **Settings → Account → Indiearr Address**
   (e.g. `http://192.168.1.100:8904`). If Indiearr is offline, Home

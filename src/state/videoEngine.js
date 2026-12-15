@@ -383,10 +383,13 @@ const openVideo = async (o) => {
   // copied, and webOS's own player takes it for live and can't start or seek it.
   const nativeHlsOk = !o.forceHlsJs && !(isVega() && !isPlexUrl(url)) && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
   const growingCopy = isHls && !!source.SiloDelivery && line.viaServer
+  // streamarr-fork: an Indiearr YouTube stream is an EVENT playlist still being written. webOS's own
+  // player takes it for live and sits on it for many seconds; hls.js plays it from the start.
+  const growingPlaylist = isHls && !!o.growing
   while (video.firstChild) video.removeChild(video.firstChild)
   video.removeAttribute('src')
   video.load()
-  const Hls = isHls && (!nativeHlsOk || growingCopy) ? (await import('hls.js')).default : null
+  const Hls = isHls && (!nativeHlsOk || growingCopy || growingPlaylist) ? (await import('hls.js')).default : null
   if (mine !== gen) return
   if (Hls && Hls.isSupported()) {
     const made = createHls(
@@ -399,6 +402,7 @@ const openVideo = async (o) => {
         copyBuffer: growingCopy ? copyBufferSeconds(source.Bitrate) : null,
         // hls.js takes its start from here, not a #t= in the address.
         startPosition: streamStart,
+        fromStart: growingPlaylist,
         hold: () => holding,
       },
       (details) => {
@@ -805,7 +809,8 @@ const settle = () => {
 }
 
 // opts: url, mimeType, playMethod, mediaSource, startSeconds, isLive, runTimeSeconds, startDelayMs,
-// forceHlsJs (the H.264 fallback), audio ({ streamIndex, audioStreams, afterReload, mustApply }: a pick to put
+// forceHlsJs (the H.264 fallback), growing (streamarr-fork: an HLS playlist still being written, played
+// with hls.js from its start), audio ({ streamIndex, audioStreams, afterReload, mustApply }: a pick to put
 // on in the player), nativeSub ({ stream, streams }: Tizen's embedded track), hold (load and wait on
 // the first frame for play(), with 'held' once it's there).
 export const open = async (opts) => {

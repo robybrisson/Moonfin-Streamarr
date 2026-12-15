@@ -121,6 +121,9 @@ export function createStreamarrPlayer(ctx) {
       playMethod: 'DirectPlay',
       mediaSource: { Container: hls ? 'ts' : 'mkv' },
       runTimeTicks: item.RunTimeTicks,
+      // The playlist grows while YouTube is remuxed, which webOS's own player takes for live and
+      // stalls on; the engine plays it with hls.js from the start instead.
+      growing: hls,
     }
     my.info = info
     try {

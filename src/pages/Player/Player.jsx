@@ -929,6 +929,7 @@ export default function Player(props) {
       runTimeSeconds: (info.runTimeTicks || 0) / TICKS,
       startDelayMs: Math.max(0, Number(settings.get('videoStartDelay') || 0) * 1000),
       forceHlsJs: my.forceHlsJs,
+      growing: !!info.growing, // streamarr-fork: an Indiearr stream's playlist is still being written
       // A group that hasn't started has the stream wait on its first frame.
       hold: party.holdsStart(),
       ...(tracks || {}),

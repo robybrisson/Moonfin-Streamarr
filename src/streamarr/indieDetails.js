@@ -144,15 +144,23 @@ export const indieOverlay = (item, idle) => {
   }
 }
 
+// The library copy of an Indiearr episode. Jellyfin's search matches names, and an episode
+// keeps its YouTube title, so search finds the series only: its episodes are listed by series.
+// `ep` null takes the series' first episode.
 const findInLibrary = async (title, ep) => {
-  const found = await api.search(title, 20, 'Series,Episode').catch(() => null)
-  const items = (found && found.Items) || []
-  const series = items.find((it) => it.Type === 'Series' && it.Name === title)
+  const found = await api.search(title, 20, 'Series').catch(() => null)
+  const series = ((found && found.Items) || []).find((it) => it.Type === 'Series' && it.Name === title)
+  if (!series) return { series: null, episode: null }
+  const got = await api.getItems({ ParentId: series.Id, Recursive: true, IncludeItemTypes: 'Episode',
+    SortBy: 'ParentIndexNumber,IndexNumber', SortOrder: 'Ascending' }).catch(() => null)
+  const items = (got && got.Items) || []
   const episode = ep
-    ? items.find((it) => it.Type === 'Episode' && it.ParentIndexNumber === ep.season && it.IndexNumber === ep.episode && (!series || it.SeriesId === series.Id))
-    : items.find((it) => it.Type === 'Episode' && (!series || it.SeriesId === series.Id))
-  return { series, episode }
+    ? items.find((it) => it.ParentIndexNumber === ep.season && it.IndexNumber === ep.episode)
+    : items[0]
+  return { series, episode: episode || null }
 }
+
+const LIBRARY_ATTEMPTS = 25 // 3 s apart: about 75 s
 
 // The Details page's Indiearr actions. `m` is the page's model, `paintSoon` redraws it.
 export const createIndieActions = ({ m, paintSoon }) => {
@@ -179,25 +187,49 @@ export const createIndieActions = ({ m, paintSoon }) => {
     toast($L('Added to library'))
   }
 
-  // Download first, then play the library copy once Jellyfin has it.
+  // Plays the library copy when Indiearr has downloaded the episode. When it hasn't, Indiearr
+  // streams it from YouTube at once and downloads the library copy behind it.
   const play = async (ep) => {
     const e = entry()
     if (!e || busy) return
     busy = true
-    toast(ep && ep.title ? `${$L('Downloading')} ${ep.title}…` : $L('Downloading episode…'))
-    const got = await indiearrApi.play(e.candidate.id, ep && ep.season, ep && ep.episode).catch(() => null)
+    toast(ep && ep.title ? `${$L('Starting')} ${ep.title}…` : $L('Starting episode…'))
+    // The viewer may leave the page while Indiearr answers: nothing opens over where they went.
+    const page = router.state.path
+    const got = await indiearrApi.play(e.candidate.id, ep && ep.season, ep && ep.episode, { stream: true }).catch(() => null)
     if (!got) {
       busy = false
       return toast($L('Indiearr unavailable'))
     }
     markFollowed()
-    const page = router.state.path
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const { series, episode } = await findInLibrary(e.candidate.title, ep)
+    if (got.stream_url) {
+      busy = false
+      if (router.state.path !== page) return
+      return router.to('/player/streamarr', {
+        streamarr: {
+          url: got.stream_url,
+          jobId: null,
+          title: got.title || (ep && ep.title) || e.candidate.title,
+          seriesName: e.candidate.title,
+          season: got.season != null ? Number(got.season) : ep && ep.season,
+          episode: got.episode_number != null ? Number(got.episode_number) : ep && ep.episode,
+          mediaType: 'tv',
+          durationSeconds: (ep && ep.durationSeconds) || null,
+          source: 'indiearr',
+        },
+      })
+    }
+    // Play with no episode: Indiearr picked one, look for that one.
+    const want = ep || (got.season != null && got.episode_number != null
+      ? { season: Number(got.season), episode: Number(got.episode_number) } : null)
+    // Indiearr asks Jellyfin to scan once the download is in; a scan of the libraries can
+    // take most of a minute.
+    for (let attempt = 0; attempt < LIBRARY_ATTEMPTS; attempt++) {
+      const { series, episode } = await findInLibrary(e.candidate.title, want)
       // The viewer left the page while it downloaded: nothing opens over where they went.
       if (router.state.path !== page) { busy = false; return }
       if (episode) { busy = false; return router.to(`/player/${episode.Id}`) }
-      if (series && attempt === 5) { busy = false; return router.to(`/details/${series.Id}`) }
+      if (series && attempt === LIBRARY_ATTEMPTS - 1) { busy = false; return router.to(`/details/${series.Id}`) }
       await new Promise((r) => setTimeout(r, 3000))
     }
     busy = false

@@ -82,6 +82,7 @@ import { canClaimItem, claimRecording, lookupOwners, onRecordingOwners, ownersCo
 import { canManageLiveTv } from '../../utils/liveTvLibrary.js'
 import { loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
 import { loadSeerrOnlyRecord, seerrOnlyOverlay } from '../Seerr/seerrOnly.js'
+import DetailsLoadFailed from '../../streamarr/DetailsLoadFailed.jsx' // streamarr-fork
 import { layoutHero, contentLeft, overviewHeight, PAD_BOTTOM, SCREEN_W, PAD_RIGHT, ratingEntries, ratingRowStyle } from './modern/hero.js'
 import { metaPieces, ratingValues } from './modern/meta.js'
 import { detailEndsAt, detailRuntimeTicks } from './detailRuntime.js'
@@ -146,6 +147,7 @@ export default function Details(props) {
   const page = usePage()
   const [loading, setLoading] = createSignal(true)
   const [blocked, setBlocked] = createSignal(false)
+  const [failed, setFailed] = createSignal(false) // streamarr-fork: the record didn't load, so Retry shows
   const [backdrop, setBackdrop] = createSignal('')
   const [backdropShade, setBackdropShade] = createSignal('#00000000')
   const [scrim, setScrim] = createSignal('')
@@ -251,6 +253,7 @@ export default function Details(props) {
       setZone('actions')
       setOverviewExpanded(false)
       setBlocked(false)
+      setFailed(false)
       setLoading(true)
       setBackdrop('')
       setScrim('')
@@ -273,7 +276,27 @@ export default function Details(props) {
       collection: m.collection,
     }
     m.ctx = ctx
-    loadAll(ctx).catch((e) => console.error('[details] load failed', e))
+    loadAll(ctx).catch((e) => {
+      console.error('[details] load failed', e)
+      if (alive() && !ctx.drawn) showFailed(ctx)
+    })
+  }
+  // streamarr-fork: a page whose record can't be read or drawn says so and offers Retry, rather
+  // than leaving its placeholders up.
+  const showFailed = (ctx) => {
+    m.item = null
+    m.card = null
+    batch(() => {
+      setFailed(true)
+      setLoading(false)
+      setSkeleton([])
+      setBackdrop('')
+      setScrim('')
+    })
+    showNav()
+    setTimeout(() => {
+      if (ctx.alive() && isActive() && refs.retry) refs.retry.setFocus()
+    }, 0)
   }
 
   const loadAll = async (ctx) => {
@@ -295,18 +318,16 @@ export default function Details(props) {
     }
     const rec = props.mediatype ? await loadSeerrOnlyRecord(props.mediatype, props.id) : await (pre || loadRecord(props.id, null, props.server))
     if (!ctx.alive()) return
-    if (!rec || rec.blocked) {
-      if (!rec) toast($L('Failed to load details'))
+    if (!rec) return showFailed(ctx) // streamarr-fork
+    if (rec.blocked) {
       batch(() => {
-        setBlocked(!!rec)
+        setBlocked(true)
         setLoading(false)
         setSkeleton([])
         // A card drawn while the record loaded comes down behind the lock.
-        if (rec) {
-          m.card = null
-          setBackdrop('')
-          setScrim('')
-        }
+        m.card = null
+        setBackdrop('')
+        setScrim('')
       })
       return
     }
@@ -353,6 +374,7 @@ export default function Details(props) {
       setSkeleton([])
       paint()
     })
+    ctx.drawn = true // streamarr-fork: from here a failure leaves the page up
     settleTimer = setTimeout(() => settle(ctx), ACTIONS_WAIT_MS)
     setTimeout(() => {
       if (ctx.alive() && isActive()) focusZone('actions')
@@ -1778,7 +1800,7 @@ export default function Details(props) {
   })
 
   const v2 = () => style() === 'v2'
-  const shown = () => (v2() && !loading() && !blocked() && !act().held ? 1 : 0)
+  const shown = () => (v2() && !loading() && !blocked() && !failed() && !act().held ? 1 : 0)
   return (
     <view
       width={1920}
@@ -1796,6 +1818,10 @@ export default function Details(props) {
         return false
       }}
       forwardFocus={() => {
+        if (untrack(failed) && refs.retry) {
+          refs.retry.setFocus()
+          return true
+        }
         if (!m.item) return false
         focusZone(untrack(zone))
         return true
@@ -1891,6 +1917,7 @@ export default function Details(props) {
       <text alpha={blocked() ? 1 : 0} x={960} y={553} mountX={0.5} fontFamily={fontFor($L("This isn't available"))} fontSize={19} color="#ffffff8a">
         {$L("This isn't available")}
       </text>
+      <DetailsLoadFailed shown={failed()} ref={(n) => (refs.retry = n)} onRetry={start} />
       <view
         x={0}
         y={0}
@@ -2043,7 +2070,7 @@ export default function Details(props) {
         </view>
       </view>
 
-      <view alpha={blocked() ? 0 : 1}>
+      <view alpha={blocked() || failed() ? 0 : 1}>
         <Show when={!v2() && STYLES[style()]} keyed>
           {(Style) => (
             <Dynamic

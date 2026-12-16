@@ -57,8 +57,10 @@ export function createDetailsStreamarr({ m, store, modal, paintSoon }) {
     const details = m.seerr && m.seerr.details
     const tmdbId = m.seerr && m.seerr.mediaId
     // A series, or an episode page showing the whole show with its seasons read (load.js)
-    const wholeShow = m.item.Type === 'Series' ||
-      (m.item.Type === 'Episode' && (L.seriesEpisodes || []).length > 0 && (L.seasons || []).length > 0)
+    // While the record loads the page draws from the card that opened it, with no m.item yet.
+    const it = m.item || m.card
+    const wholeShow = !!it && (it.Type === 'Series' ||
+      (it.Type === 'Episode' && (L.seriesEpisodes || []).length > 0 && (L.seasons || []).length > 0))
     if (!details || !tmdbId || !Array.isArray(details.seasons) || !wholeShow) return L
     const map = readVirtualWatched()
     const library = new Map((L.seasons || []).map((x) => [x.IndexNumber, x]))

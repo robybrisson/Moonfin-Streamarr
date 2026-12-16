@@ -1,4 +1,4 @@
-# AGENTS.md — Moonfin-Streamarr fork
+# AGENTS.md — Streamfin-webOS fork
 
 Instructions for AI coding/install agents working in this repository.
 

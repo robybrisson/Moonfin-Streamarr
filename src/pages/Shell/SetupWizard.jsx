@@ -799,7 +799,7 @@ export default function SetupWizard() {
                 color={t().os(0.65)}
                 letterSpacing={spacingFor(regular())}
               >
-                {$L('A free server plugin that unlocks more of Moonfin')}
+                {$L('A free server plugin that unlocks more of Streamfin')}
               </text>
               <view x={542} y={41} width={32} height={32} src="icons/wiz_chevron_right.webp" color={t().os(0.55)} />
             </view>

@@ -1,7 +1,8 @@
-# Moonfin fork — Streamarr Play + Seerr Discover Home
+# Streamfin — Streamarr Play + Seerr Discover Home
 
-A fork of [Moonfin](https://github.com/Moonfin-Client/Smart-TV) 3.1.1
-(Smart-TV app, SolidJS/Vite) that turns Moonfin into a Stremio-style
+Streamfin is a rebranded fork of [Moonfin](https://github.com/Moonfin-Client/Smart-TV) 3.1.1
+(Smart-TV app, SolidJS/Vite; upstream attribution and license retained — see
+LICENSE and Settings → About → Based on). It turns the Moonfin client into a Stremio-style
 front end for [Streamarr](https://github.com/robybrisson/streamarr):
 browse Seerr's catalogue, hit Play, and watch a torrent stream now —
 while Streamarr also requests it for your library. The Home page is
@@ -117,12 +118,14 @@ existing Discover rows by metadata — no separate Indiearr section:
   (e.g. `http://192.168.1.100:8904`). If Indiearr is offline, Home
   is untouched.
 
-### Installing over stock Moonfin (inherited state)
+### Installing beside stock Moonfin (fresh state)
 
-The release build installs over production Moonfin (same app id, so
-settings and login carry over). Two fork behaviours exist specifically
-because a profile carried over from stock Moonfin disagrees with the
-fork's defaults:
+Streamfin has its own webOS app id (`com.robybrisson.streamfin`), so it
+installs **beside** stock Moonfin with fresh storage: server, login and
+settings do **not** carry over and must be set up again on first launch.
+Stock Moonfin is untouched and remains the rollback. (Earlier fork builds
+shared Moonfin's app id; two fork behaviours below date from that era and
+still guard profiles synced from stock Moonfin:
 
 - **Focus Expansion migration**: stock's default was on, so a carried
   profile stores it on and the fork's off default never takes effect.
@@ -151,7 +154,7 @@ fork's defaults:
   packages/installs. The Developer Mode session lasts ~1000 hours;
   expiry (or 10 offline reboots) disables Developer Mode and
   uninstalls sideloaded apps. The release flavor renews the session
-  whenever Moonfin is opened (its Luna service calls the renewal);
+  whenever Streamfin is opened (its Luna service calls the renewal);
   the test flavor has no service and does not renew. Never toggle
   Developer Mode itself off — that removes all sideloaded apps.
 
@@ -185,12 +188,11 @@ npm run package:webos   # vite builds (legacy + modern) + ares-package
 
 Two flavors come out of `scripts/package.mjs`:
 
-- **Test** — app id `org.moonfin.solidtv`, title "Moonfin SolidTV",
-  installs *beside* production Moonfin with a fresh profile, and
-  ships **without** the Luna service (no dev-mode renewal).
-- **Release** — app id `org.moonfin.webos`, installs *over*
-  production Moonfin (settings/login carry over), with the Luna
-  service included (`org.moonfin.webos.service`).
+- **Test** — app id `com.robybrisson.streamfin.test`, title "Streamfin Test",
+  fresh profile, ships **without** the Luna service (no dev-mode renewal).
+- **Release** — app id `com.robybrisson.streamfin`, title "Streamfin",
+  installs *beside* production Moonfin (fresh settings/login), with the Luna
+  service included (`com.robybrisson.streamfin.service`).
 
 `ares-package` must be installed on the machine that runs the package
 step. If your build machine lacks it, run the vite builds there, copy
@@ -201,8 +203,8 @@ webOS CLI, and run
 ## Install on the TV
 
 ```sh
-ares-install --device <your-tv> Moonfin_webOS_v3.1.1.ipk
-ares-launch --device <your-tv> org.moonfin.webos
+ares-install --device <your-tv> Streamfin_webOS_v3.1.1.ipk
+ares-launch --device <your-tv> com.robybrisson.streamfin
 ```
 
 Register the TV first (`ares-setup-device` / the webOS CLI device
@@ -210,9 +212,8 @@ manager): the TV's Developer Mode app shows its address, and the
 pairing key is the passphrase-protected key the Developer Mode app
 issues — the passphrase is case-sensitive. On first launch, point the
 app at your Jellyfin server (type the address by hand if
-auto-discovery comes up empty). A stock Moonfin IPK of the same
-version is a safe rollback: it installs over the fork and restores
-stock behaviour.
+auto-discovery comes up empty). Rollback is simply launching stock Moonfin again — Streamfin never
+replaced it. Uninstall Streamfin by its app id if unwanted.
 
 A desktop smoke test without a TV: serve `out/webos-release` over
 plain HTTP (e.g. `python3 -m http.server`) and open it in a desktop
@@ -233,3 +234,16 @@ cannot run inside Moonfin's web app.
 - No watchdog yet: a stalled stream doesn't automatically fall
   through to the next stream in the ranked list (the "Try next
   stream" button is the manual path).
+
+## Branding
+
+Streamfin name/icon are this fork's own. The green home-server house mark is the chosen logo
+(source: `packaging/webos/streamfin-logo-source.webp`). To swap it, replace
+`packaging/webos/icon-80.png`, `icon-130.png`, `splash.png`,
+`public/resources/logo-and-text.webp`, `public/images/settings/logo-and-text.webp`,
+`public/resources/banner-dark.webp` and `public/loading/streamfin-logo-*.webp`
+(same dimensions)
+and repackage — no code changes needed. Internal identifiers that still say
+`moonfin` (theme/style values, Moonbase plugin API routes, event names) are
+compatibility keys, not branding. Upstream Moonfin attribution stays in
+LICENSE, this file, and Settings → About.

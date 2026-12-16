@@ -4,7 +4,7 @@ const BASE_URL = 'https://raw.githubusercontent.com/Moonfin-Client/Themes/main/'
 
 const headers = {
 	'Accept': 'application/json',
-	'User-Agent': 'Moonfin-Client'
+	'User-Agent': 'Streamfin-Client'
 };
 
 const fetchJson = async (path) => {

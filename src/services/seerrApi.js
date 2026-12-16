@@ -115,7 +115,7 @@ const errorDetail = (body) => {
 
 const moonfinRequest = async (endpoint, options = {}) => {
 	if (!jellyfinServerUrl || !jellyfinAccessToken) {
-		throw new Error('Moonfin not configured');
+		throw new Error('Moonbase not configured');
 	}
 	const silo = await siloSeerrReady();
 	if (silo) return silo.request(endpoint, options);
@@ -139,11 +139,11 @@ const moonfinRequest = async (endpoint, options = {}) => {
 	});
 
 	if (!result.success) {
-		throw new Error(result.error || 'Moonfin proxy request failed');
+		throw new Error(result.error || 'Moonbase proxy request failed');
 	}
 
 	if (result.status >= 400) {
-		let errorMessage = `Moonfin proxy error: ${result.status}`;
+		let errorMessage = `Moonbase proxy error: ${result.status}`;
 		let errorCode = null;
 		if (result.body) {
 			try {
@@ -195,7 +195,7 @@ const moonfinAuthRequest = async (url, method, headers, body, timeout = 15000) =
 
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status >= 400) {
-		let errorMessage = `Moonfin request failed: ${result.status}`;
+		let errorMessage = `Moonbase request failed: ${result.status}`;
 		let errorCode = null;
 		if (result.body) {
 			try {
@@ -216,7 +216,7 @@ const moonfinAuthRequest = async (url, method, headers, body, timeout = 15000) =
 
 export const getMoonfinStatus = async () => {
 	if (!jellyfinServerUrl || !jellyfinAccessToken) {
-		throw new Error('Moonfin not configured');
+		throw new Error('Moonbase not configured');
 	}
 	const silo = await siloSeerrReady();
 	if (silo) return silo.status();
@@ -242,14 +242,14 @@ export const getMoonfinStatus = async () => {
 	try {
 		return JSON.parse(result.body);
 	} catch (e) {
-		throw new Error('Invalid response from Moonfin');
+		throw new Error('Invalid response from Moonbase');
 	}
 };
 
 // A Plex account signs in with its plex.tv token (authToken), through Moonbase for Plex.
 export const moonfinLogin = async (username, password, authType = 'jellyfin', authToken = null) => {
 	if (!jellyfinServerUrl || !jellyfinAccessToken) {
-		throw new Error('Moonfin not configured');
+		throw new Error('Moonbase not configured');
 	}
 
 	// Signing in to Seerr has no meaning on Silo: the Silo session is the requests session.
@@ -275,7 +275,7 @@ JSON.stringify(normalizedAuthType === 'plex' ? {authType: 'plex', authToken} : {
 
 export const moonfinLogout = async () => {
 	if (!jellyfinServerUrl || !jellyfinAccessToken) {
-		throw new Error('Moonfin not configured');
+		throw new Error('Moonbase not configured');
 	}
 
 	if (await siloSeerrReady()) return null;
@@ -314,7 +314,7 @@ const pingOnce = async (sUrl, sToken) => {
 
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin ping failed: ${result.status}`);
+		const error = new Error(`Moonbase ping failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -322,7 +322,7 @@ const pingOnce = async (sUrl, sToken) => {
 	try {
 		return normalizeKeys(JSON.parse(result.body));
 	} catch (e) {
-		throw new Error('Invalid response from Moonfin Ping');
+		throw new Error('Invalid response from Moonbase Ping');
 	}
 };
 
@@ -350,7 +350,7 @@ export const getMoonfinMessages = async (serverUrl, token) => {
 
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin messages failed: ${result.status}`);
+		const error = new Error(`Moonbase messages failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -358,7 +358,7 @@ export const getMoonfinMessages = async (serverUrl, token) => {
 	try {
 		return JSON.parse(result.body);
 	} catch (e) {
-		throw new Error('Invalid response from Moonfin Messages');
+		throw new Error('Invalid response from Moonbase Messages');
 	}
 };
 
@@ -390,7 +390,7 @@ export const getArrQueue = async (service, id) => {
 // which is what was wanted, so it counts as done.
 export const removeArrQueueItem = async (service, queueId) => {
 	if (!jellyfinServerUrl || !jellyfinAccessToken) {
-		throw new Error('Moonfin not configured');
+		throw new Error('Moonbase not configured');
 	}
 	const path = `/Moonfin/Seerr/${service === 'radarr' ? 'Radarr' : 'Sonarr'}/Queue/${encodeURIComponent(queueId)}`;
 	const result = await moonbaseFetch(jellyfinServerUrl, jellyfinAccessToken, path, {
@@ -400,7 +400,7 @@ export const removeArrQueueItem = async (service, queueId) => {
 	});
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status === 404 || (result.status >= 200 && result.status < 300)) return true;
-	let message = `Moonfin queue removal failed: ${result.status}`;
+	let message = `Moonbase queue removal failed: ${result.status}`;
 	try {
 		message = errorDetail(JSON.parse(result.body)) || message;
 	} catch (e) { void e; }
@@ -432,7 +432,7 @@ export const getMoonfinConfig = async (serverUrl, token) => {
 
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin config failed: ${result.status}`);
+		const error = new Error(`Moonbase config failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -440,7 +440,7 @@ export const getMoonfinConfig = async (serverUrl, token) => {
 	try {
 		return normalizeKeys(JSON.parse(result.body));
 	} catch (e) {
-		throw new Error('Invalid response from Moonfin Config');
+		throw new Error('Invalid response from Moonbase Config');
 	}
 };
 
@@ -463,7 +463,7 @@ export const getMoonfinSettings = async (serverUrl, token) => {
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status === 404) return null;
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin settings fetch failed: ${result.status}`);
+		const error = new Error(`Moonbase settings fetch failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -471,7 +471,7 @@ export const getMoonfinSettings = async (serverUrl, token) => {
 	try {
 		return JSON.parse(result.body);
 	} catch (e) {
-		throw new Error('Invalid response from Moonfin Settings');
+		throw new Error('Invalid response from Moonbase Settings');
 	}
 };
 
@@ -496,7 +496,7 @@ export const getMoonfinResolvedProfile = async (profileName, serverUrl, token) =
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status === 404) return null;
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin resolved profile fetch failed: ${result.status}`);
+		const error = new Error(`Moonbase resolved profile fetch failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -504,7 +504,7 @@ export const getMoonfinResolvedProfile = async (profileName, serverUrl, token) =
 	try {
 		return JSON.parse(result.body);
 	} catch (e) {
-		throw new Error('Invalid response from Moonfin Settings');
+		throw new Error('Invalid response from Moonbase Settings');
 	}
 };
 
@@ -530,7 +530,7 @@ export const deleteMoonfinProfile = async (profileName, serverUrl, token) => {
 
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin profile reset failed: ${result.status}`);
+		const error = new Error(`Moonbase profile reset failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -561,7 +561,7 @@ export const saveMoonfinProfile = async (profileName, profile, serverUrl, token)
 
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin profile save failed: ${result.status}`);
+		const error = new Error(`Moonbase profile save failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -580,7 +580,7 @@ export const getMoonfinNotificationPrefs = async (serverUrl, token) => {
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status === 404) return null;
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin notification prefs fetch failed: ${result.status}`);
+		const error = new Error(`Moonbase notification prefs fetch failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -596,7 +596,7 @@ export const saveMoonfinNotificationPrefs = async (prefs, serverUrl, token) => {
 	});
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin notification prefs save failed: ${result.status}`);
+		const error = new Error(`Moonbase notification prefs save failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}
@@ -613,7 +613,7 @@ const notificationCall = async (serverUrl, token, method, path, body) => {
 	});
 	if (!result.success) throw new Error(result.error || 'Network error');
 	if (result.status >= 400) {
-		const error = new Error(`Moonfin notifications ${method} ${path} failed: ${result.status}`);
+		const error = new Error(`Moonbase notifications ${method} ${path} failed: ${result.status}`);
 		error.status = result.status;
 		throw error;
 	}

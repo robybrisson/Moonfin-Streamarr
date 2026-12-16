@@ -1,5 +1,7 @@
 # Privacy Policy
 
-Moonfin's privacy policy covers every Moonfin app and the Moonfin server plugin. It lives on the Moonfin website, so there's one current copy:
+Streamfin is a fork of Moonfin; it has no backend of its own and talks only
+to the media/Streamarr servers you configure. The upstream Moonfin privacy
+policy describes the base app's data handling:
 
 https://moonfin.io/privacy

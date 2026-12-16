@@ -31,16 +31,16 @@ assert.deepEqual(log, ['find'])
 log.length = 0
 db = { returnValue: true }
 assert.equal(await storage.saveToStorage('k', { b: 2 }), true)
-assert.deepEqual(log, ['del', 'set moonfin_k', 'put'])
+assert.deepEqual(log, ['del', 'set streamfin_k', 'put'])
 assert.equal(await storage.removeFromStorage('k'), true)
-assert.deepEqual(log, ['del', 'set moonfin_k', 'put', 'remove moonfin_k', 'del'])
+assert.deepEqual(log, ['del', 'set streamfin_k', 'put', 'remove streamfin_k', 'del'])
 
 // DB8 failing falls back to the copy in localStorage.
-items.moonfin_k = JSON.stringify({ c: 3 })
+items.streamfin_k = JSON.stringify({ c: 3 })
 log.length = 0
 db = null
 assert.deepEqual(await storage.getFromStorage('k'), { c: 3 })
-assert.deepEqual(log, ['find', 'get moonfin_k'])
+assert.deepEqual(log, ['find', 'get streamfin_k'])
 assert.equal(await storage.saveToStorage('k', { d: 4 }), true)
-assert.equal(items.moonfin_k, JSON.stringify({ d: 4 }))
+assert.equal(items.streamfin_k, JSON.stringify({ d: 4 }))
 console.log('webOS storage ok')

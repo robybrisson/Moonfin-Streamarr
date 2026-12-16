@@ -49,6 +49,6 @@ export const isExternalRowAvailable = (rowId, {settings, pluginInfo, serverType}
 	return null;
 };
 
-// The Seerr rows come through the Moonfin plugin. The home screen never builds them while the
+// The Seerr rows come through the Moonbase plugin. The home screen never builds them while the
 // plugin is off, so only the editor has to ask. The external rows answer to isExternalRowAvailable.
 export const isPluginSourcedRow = (rowId) => rowId.startsWith('seerr_');

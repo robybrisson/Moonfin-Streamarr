@@ -1,4 +1,4 @@
-// Whether this server offers Seerr through the Moonfin plugin. The answer is kept per server and
+// Whether this server offers Seerr through the Moonbase plugin. The answer is kept per server and
 // token, so a user switch asks again.
 // shortcut: no Plex sign-in to Seerr, no settings stream and no useMoonfinPlugin gate (that
 // setting never turns itself on here yet), add them with the Moonbase settings sync.

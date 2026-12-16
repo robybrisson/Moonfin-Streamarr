@@ -64,7 +64,7 @@ const syncState = (page) => page._sync || (page._sync = { status: '', connecting
 const describeConnection = (enabled, connected, connecting, version, statusText, seerrLabel) => {
   if (!enabled) return { text: $L('Connect for ratings, sync, and {seerrLabel} proxy').replace('{seerrLabel}', seerrLabel), dot: '' }
   if (connected) return { text: version ? $L('Connected, version {version}').replace('{version}', version) : $L('Connected'), dot: '#22c55eff' }
-  if (connecting) return { text: $L('Connecting to Moonfin...'), dot: '#f59e0bff' }
+  if (connecting) return { text: $L('Connecting to Moonbase...'), dot: '#f59e0bff' }
   return { text: statusText || $L('Not connected'), dot: '#cf6679ff' }
 }
 
@@ -100,15 +100,15 @@ const toggleMoonbase = async (page) => {
     return
   }
   st.connecting = true
-  st.status = $L('Checking Moonfin plugin...')
+  st.status = $L('Checking Moonbase plugin...')
   page.refresh()
   try {
     const state = await checkSeerr(true)
     page._ctxData.seerr = state
-    st.status = state.authenticated ? $L('Connected via Moonfin!') : $L('Moonfin plugin found but no session. Please log in.')
+    st.status = state.authenticated ? $L('Connected via Moonbase!') : $L('Moonbase plugin found but no session. Please log in.')
     sync.syncOnLogin().catch(() => {})
   } catch (err) {
-    st.status = `${$L('Moonfin connection failed:')} ${err && err.message}`
+    st.status = `${$L('Moonbase connection failed:')} ${err && err.message}`
   }
   st.connecting = false
   page.refresh()
@@ -394,7 +394,7 @@ const seerrLogin = async (page) => {
     await seerrApi.moonfinLogin(username, f.password, plexAccount ? 'plex' : f.authType)
     f.password = ''
     f.message = $L('Signed in to {seerrLabel}.').replace('{seerrLabel}', label)
-    syncState(page).status = $L('Connected via Moonfin!')
+    syncState(page).status = $L('Connected via Moonbase!')
   } catch (err) {
     f.error = (err && typeof err.message === 'string' && err.message.trim()) || $L('Login failed')
   }
@@ -413,7 +413,7 @@ const seerrLogout = async (page) => {
     await seerrApi.moonfinLogout()
     f.password = ''
     f.message = $L('Signed out from {seerrLabel}.').replace('{seerrLabel}', label)
-    syncState(page).status = $L('Moonfin plugin found but no session. Please log in.')
+    syncState(page).status = $L('Moonbase plugin found but no session. Please log in.')
   } catch (err) {
     f.error = (err && typeof err.message === 'string' && err.message.trim()) || $L('Sign-out failed')
   }
@@ -429,17 +429,17 @@ CUSTOM.seerrPanel = (page, row, ctx) => {
   const plex = ctx.serverType === 'plex'
   const out = []
   if (!ctx.settings.useMoonfinPlugin) {
-    out.push({ type: 'text', style: 'authHint', k: 'seerr-hint', text: $L('Enable the Moonfin plugin first to sign in to {seerrLabel}.').replace('{seerrLabel}', label) })
+    out.push({ type: 'text', style: 'authHint', k: 'seerr-hint', text: $L('Enable the Moonbase plugin first to sign in to {seerrLabel}.').replace('{seerrLabel}', label) })
   } else if (ctx.seerr.pluginInfo && ctx.seerr.pluginInfo.seerrEnabled === false) {
     out.push({ type: 'text', style: 'authHint', k: 'seerr-hint', text: $L('{seerrLabel} is disabled by your server administrator.').replace('{seerrLabel}', label) })
   } else if (ctx.seerr.isEnabled && ctx.seerr.isAuthenticated) {
     let method = $L('Jellyfin Account')
     if (f.authType === 'local') method = $L('Local Account')
     else if (plex) method = $L('Plex Account')
-    out.push(infoRow('seerrConnStatus', $L('Status'), $L('Connected via Moonfin')))
+    out.push(infoRow('seerrConnStatus', $L('Status'), $L('Connected via Moonbase')))
     out.push(infoRow('seerrAuthType', $L('Sign-In Method'), method))
     if (page._ctxData.seerrUrl) out.push(infoRow('seerrUrl', $L('{seerrLabel} URL').replace('{seerrLabel}', label), page._ctxData.seerrUrl))
-    if (ctx.seerr.user) out.push(infoRow('seerrUser', $L('User'), ctx.seerr.user.displayName || $L('Moonfin User')))
+    if (ctx.seerr.user) out.push(infoRow('seerrUser', $L('User'), ctx.seerr.user.displayName || $L('Streamfin User')))
     out.push(actionButtons('seerr-out', [{ sid: 'seerr-signout', label: f.submitting ? $L('Signing Out...') : $L('Sign Out'), danger: true, disabled: f.submitting, press: (pg) => seerrLogout(pg) }]))
   } else {
     const plexAccount = plex && f.authType !== 'local'
@@ -450,7 +450,7 @@ CUSTOM.seerrPanel = (page, row, ctx) => {
       st.error = ''
       pg.refresh()
     }
-    out.push({ type: 'text', k: 'seerr-desc', text: $L('Sign in directly through the Moonfin plugin. No app backend is required.') })
+    out.push({ type: 'text', k: 'seerr-desc', text: $L('Sign in directly through the Moonbase plugin. No app backend is required.') })
     out.push({
       type: 'card',
       sid: 'seerr-auth-jellyfin',
@@ -612,14 +612,14 @@ CUSTOM.rommPanel = (page, row, ctx) => {
     out.push(actionButtons('romm-btns', [{ sid: ROMM_BUTTONS.idle, label: $L('Link Account'), press: (pg) => runRomm(pg, startRommLink) }]))
   } else if (mode === 'pending') {
     const qr = rommQr(st, pending.verificationUrlComplete || pending.verificationUrl)
-    out.push({ type: 'text', k: 'romm-desc', text: $L('Scan the QR code with your phone, or open the address below and enter the code. Then approve Moonfin in RomM.') })
+    out.push({ type: 'text', k: 'romm-desc', text: $L('Scan the QR code with your phone, or open the address below and enter the code. Then approve Streamfin in RomM.') })
     out.push({ type: 'text', style: 'rommCode', k: 'romm-code', text: pending.userCode })
     out.push({ type: 'block', block: 'acct.qr', k: 'romm-qr', h: 20 + qr.size + 20, src: qr.src, size: qr.size })
     out.push({ type: 'text', k: 'romm-url', text: pending.verificationUrl })
     out.push(actionButtons('romm-btns', [{ sid: ROMM_BUTTONS.pending, label: $L('Cancel'), press: (pg) => runRomm(pg, unlinkRomm) }]))
   } else {
     out.push(infoRow('rommUser', $L('Status'), $L('Linked as {username}').replace('{username}', romm.username || 'RomM')))
-    out.push({ type: 'text', style: 'authHint', k: 'romm-hint', text: $L('Unlinking makes Moonfin forget its RomM key. You can also remove the key in RomM under your API tokens.') })
+    out.push({ type: 'text', style: 'authHint', k: 'romm-hint', text: $L('Unlinking makes Streamfin forget its RomM key. You can also remove the key in RomM under your API tokens.') })
     out.push(actionButtons('romm-btns', [{ sid: ROMM_BUTTONS.linked, label: $L('Unlink'), danger: true, press: (pg) => runRomm(pg, unlinkRomm) }]))
   }
   const error = rommError(romm, st)
@@ -632,7 +632,7 @@ CUSTOM.checkForUpdates = (page) => {
   return navEntry(
     'check-for-updates',
     $L('Check for Updates'),
-    st.state === 'checking' ? $L('Checking...') : st.message || $L('Check for the latest Moonfin release'),
+    st.state === 'checking' ? $L('Checking...') : st.message || $L('Check for the latest Streamfin release'),
     'system_update_alt',
     {
       press: async (pg) => {
@@ -1096,7 +1096,7 @@ SCREENS.diagnostics = {
     const ping = page.ctx.seerr.pluginInfo
     const unavailable = !acceptsReports(getServerType(), ping && ping.clientLogSupported)
       ? getServerType() === 'emby'
-        ? $L('This Emby server needs the Moonfin plugin, with client log upload turned on.')
+        ? $L('This Emby server needs the Moonbase plugin, with client log upload turned on.')
         : $L('This server needs Moonbase, with client log upload turned on.')
       : null
     if (unavailable) out.push({ type: 'text', k: 'unavail', text: unavailable })

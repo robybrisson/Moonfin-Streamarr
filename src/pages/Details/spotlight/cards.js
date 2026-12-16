@@ -220,7 +220,7 @@ class CardBuilder {
     const recommendations = (seerr && seerr.recommendations) || []
     const seerrSimilar = (seerr && seerr.similar) || []
     if (!similar.length && !recommendations.length && !seerrSimilar.length) return null
-    const librarySectionTitle = similarSource === 'moonfin' ? $L('Moonfin Recommends') : similarSource === 'tmdb' ? $L('TMDb') : $L('Similar')
+    const librarySectionTitle = similarSource === 'moonfin' ? $L('Streamfin Recommends') : similarSource === 'tmdb' ? $L('TMDb') : $L('Similar')
     const total = similar.length + recommendations.length + seerrSimilar.length
     return {
       id: 'similar', title: $L('Recommendations'), subtitle: countLabel(total, $L('1 title'), $L('{count} titles')),

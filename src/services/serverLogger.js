@@ -80,7 +80,7 @@ const logEndpointName = `moonfin-${getPlatform()}-log`;
 
 const formatLogAsText = (entry) => {
 	const lines = [
-`=== Moonfin for ${platformName} Log ===`,
+`=== Streamfin for ${platformName} Log ===`,
 `Timestamp: ${entry.timestamp}`,
 `Level: ${entry.level}`,
 `Category: ${entry.category}`,
@@ -168,7 +168,7 @@ const log = async (level, category, message, context = {}, immediate = false) =>
 const exportText = () => {
 	const device = deviceInfoCache;
 	const lines = [
-`=== Moonfin for ${platformName} diagnostic report ===`,
+`=== Streamfin for ${platformName} diagnostic report ===`,
 `Generated: ${getTimestamp()}`,
 `App Version: ${device?.appVersion || APP_VERSION}`,
 `TV Version: ${device?.tvVersion || 'Unknown'}`,

@@ -101,7 +101,7 @@ describe('the lane', () => {
     expect(sent(socket)[0]).toEqual({
       type: 'hello',
       session_id: 's1',
-      client: { name: 'Moonfin', version: '3.2.0' },
+      client: { name: 'Streamfin', version: '3.2.0' },
       capabilities: {
         commands: ['pause', 'unpause', 'play_pause', 'stop', 'display_message', 'server_restarting', 'server_shutting_down', 'terminate'],
       },

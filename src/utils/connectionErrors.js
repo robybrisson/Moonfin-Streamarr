@@ -61,7 +61,7 @@ export function getSignInMessage (err) {
 			: $L('The server is busy or still starting. Try again later.');
 	}
 	if (err?.status === 426 || (err?.problem && err.code === 'client_upgrade_required')) {
-		return $L('This Silo server needs a newer version of Moonfin. Update Moonfin to use it.');
+		return $L('This Silo server needs a newer version of Streamfin. Update Streamfin to use it.');
 	}
 	if (isSignInForbidden(err)) {
 		return $L('This account can\'t sign in right now. It may be outside its allowed hours, locked or disabled. Try again later or ask an administrator.');

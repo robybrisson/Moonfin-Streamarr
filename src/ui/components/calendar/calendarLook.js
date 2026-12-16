@@ -139,7 +139,7 @@ const problemText = (problem) => {
     case PROBLEM.adminsOnly:
       return $L('The calendar is limited to admins on this server.')
     case PROBLEM.needsAdminSeerr:
-      return $L('An admin needs to sign in to {seerr} in Moonfin before the calendar can load.').replace(
+      return $L('An admin needs to sign in to {seerr} in Streamfin before the calendar can load.').replace(
         '{seerr}',
         seerrState().displayName || 'Seerr'
       )

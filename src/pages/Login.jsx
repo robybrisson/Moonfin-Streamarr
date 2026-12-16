@@ -164,7 +164,7 @@ export default function Login(props) {
     savedServers: $L('Saved Servers'),
     discoveredServers: $L('Discovered Servers'),
     noneFound: $L('None found'),
-    versionLine: $L('Moonfin version {version}').replace('{version}', version),
+    versionLine: $L('Streamfin version {version}').replace('{version}', version),
     whosWatching: $L("Who's watching?"),
     signIn: $L('Sign In'),
     quickConnect: $L('Quick Connect'),
@@ -853,8 +853,8 @@ export default function Login(props) {
         if (err && err.siloApiUnsupported) {
           return {
             error: err.serverIsNewer
-              ? $L('This Silo server needs a newer version of Moonfin. Update Moonfin to use it.')
-              : $L('This Silo server is too old for this version of Moonfin. Update Silo to use it.'),
+              ? $L('This Silo server needs a newer version of Streamfin. Update Streamfin to use it.')
+              : $L('This Silo server is too old for this version of Streamfin. Update Silo to use it.'),
             errorType: VERSION_UNSUPPORTED,
           }
         }

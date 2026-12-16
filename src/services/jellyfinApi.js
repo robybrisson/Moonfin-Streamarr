@@ -17,11 +17,11 @@ import {readStudioRow} from '../utils/studioRowSort';
 const APP_VERSION = packageJson.version;
 
 const PLATFORM_IDENTITY = {
-	tizen: {appName: 'Moonfin for Tizen', deviceName: 'Samsung Smart TV', tag: 'tizen'},
-	roku: {appName: 'Moonfin for Roku', deviceName: 'Roku', tag: 'roku'},
-	vega: {appName: 'Moonfin for Fire TV', deviceName: 'Fire TV', tag: 'vega'},
-	webos: {appName: 'Moonfin for webOS', deviceName: 'LG Smart TV', tag: 'webos'},
-	xbox: {appName: 'Moonfin for Xbox', deviceName: 'Xbox', tag: 'xbox'}
+	tizen: {appName: 'Streamfin for Tizen', deviceName: 'Samsung Smart TV', tag: 'tizen'},
+	roku: {appName: 'Streamfin for Roku', deviceName: 'Roku', tag: 'roku'},
+	vega: {appName: 'Streamfin for Fire TV', deviceName: 'Fire TV', tag: 'vega'},
+	webos: {appName: 'Streamfin for webOS', deviceName: 'LG Smart TV', tag: 'webos'},
+	xbox: {appName: 'Streamfin for Xbox', deviceName: 'Xbox', tag: 'xbox'}
 };
 const {appName: APP_NAME, deviceName: DEVICE_NAME, tag: platformTag} = PLATFORM_IDENTITY[getPlatform()] || PLATFORM_IDENTITY.webos;
 
@@ -127,7 +127,7 @@ export const initDeviceId = async () => {
 		// Storage not available
 	}
 
-	deviceId = `moonfin_${platformTag}_` + Date.now().toString(36) + Math.random().toString(36).substring(2);
+	deviceId = `streamfin_${platformTag}_` + Date.now().toString(36) + Math.random().toString(36).substring(2);
 
 	try {
 		const {saveToStorage} = await import('./storage');

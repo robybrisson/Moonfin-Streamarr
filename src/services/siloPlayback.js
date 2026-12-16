@@ -620,7 +620,7 @@ const sendWithRetries = async (send, budgetMs, retryable, wait = sleep) => {
 };
 
 export const SILO_PLAYBACK_UNAVAILABLE = "Playback isn't available on this Silo server.";
-export const SILO_PLAYBACK_UPGRADE_REQUIRED = 'This Silo server needs a newer version of Moonfin to play.';
+export const SILO_PLAYBACK_UPGRADE_REQUIRED = 'This Silo server needs a newer version of Streamfin to play.';
 export const SILO_PLAYBACK_ENDED_ON_SERVER = 'Playback was ended on the Silo server.';
 
 // What a request for a session an admin ended rejects with, naming the item.

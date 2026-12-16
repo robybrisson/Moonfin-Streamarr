@@ -162,7 +162,7 @@ export const openAfterHours = ({ onClose }) => {
         `<div class="ah-card" data-card="${i}"><canvas width="${W}" height="${H}" class="ah-thumb" data-thumb="${id}"></canvas><span>${esc(text[id].name)}</span></div>`
     ).join('')
     return (
-      `<div class="ah-menu"><div class="ah-brand"><span>Moonfin</span><b>${esc($L('After Hours'))}</b></div>` +
+      `<div class="ah-menu"><div class="ah-brand"><span>Streamfin</span><b>${esc($L('After Hours'))}</b></div>` +
       '<div class="ah-info" data-info></div><div data-top></div>' +
       `<div class="ah-row" data-row>${cards}<div class="ah-card" data-card="${LEADERBOARDS}"><div class="ah-thumb ah-trophy">${TROPHY}</div>` +
       `<span>${esc($L('Leaderboards'))}</span></div></div></div>`

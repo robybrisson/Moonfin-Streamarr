@@ -31,7 +31,7 @@ export const relaunchApp = () => {
 			// The service closes the app itself, so only a failure needs anything from here.
 			if (!ok) reload();
 		};
-		bridge.call('luna://org.moonfin.webos.service/relaunch', '{}');
+		bridge.call('luna://com.robybrisson.streamfin.service/relaunch', '{}');
 		return;
 	}
 	if (isTizen() && typeof tizen !== 'undefined') {
@@ -65,7 +65,7 @@ export const renewDevMode = () => {
 		}
 		if (result !== 'success') console.warn('[DevMode] Session not renewed: ' + result);
 	};
-	bridge.call('luna://org.moonfin.webos.service/extendDevMode', '{}');
+	bridge.call('luna://com.robybrisson.streamfin.service/extendDevMode', '{}');
 };
 
 export const exitApp = () => {

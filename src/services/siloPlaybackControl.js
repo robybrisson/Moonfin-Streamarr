@@ -284,7 +284,7 @@ const createLane = (lane) => {
 		send(socket, {
 			type: 'hello',
 			session_id: lane.sessionId,
-			client: {name: 'Moonfin', version: String(lane.appVersion || '0')},
+			client: {name: 'Streamfin', version: String(lane.appVersion || '0')},
 			capabilities: {commands: SILO_PLAYBACK_CONTROL_COMMANDS}
 		});
 		clearTimeout(state.stableTimer);

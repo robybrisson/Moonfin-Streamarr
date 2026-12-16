@@ -42,8 +42,8 @@ export default function Reader(props) {
     if (!reader || (reader.newer && !supportsNewerBookFormats())) {
       setMessage(
         reader
-          ? $L('{format} books need a newer TV. Read this one in Moonfin on a phone, tablet or computer.').replace('{format}', reader.ext.toUpperCase())
-          : $L("This TV can't read books in this format. Read this one in Moonfin on a phone, tablet or computer."),
+          ? $L('{format} books need a newer TV. Read this one in Streamfin on a phone, tablet or computer.').replace('{format}', reader.ext.toUpperCase())
+          : $L("This TV can't read books in this format. Read this one in Streamfin on a phone, tablet or computer."),
       )
       setMode('unreadable')
       focusChild()

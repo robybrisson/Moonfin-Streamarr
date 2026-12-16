@@ -62,7 +62,7 @@ export default function Games(props) {
     if (systems && systems.error) {
       const e = systems.error
       // A 404 means the server has no Moonfin plugin, which is worth saying plainly.
-      st.message = e.status === 404 ? $L('This server does not have the Moonfin plugin installed.') : e.message || $L('Failed to load games')
+      st.message = e.status === 404 ? $L('This server does not have the Moonbase plugin installed.') : e.message || $L('Failed to load games')
       return
     }
     let counts = {}

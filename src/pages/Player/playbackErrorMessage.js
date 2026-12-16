@@ -6,7 +6,7 @@ import {SILO_PLAYBACK_ENDED_ON_SERVER, SILO_PLAYBACK_UNAVAILABLE, SILO_PLAYBACK_
 const playbackErrorMessage = (err) => {
 	switch (err?.message) {
 		case SILO_PLAYBACK_UNAVAILABLE: return $L("Playback isn't available on this Silo server.");
-		case SILO_PLAYBACK_UPGRADE_REQUIRED: return $L('This Silo server needs a newer version of Moonfin to play.');
+		case SILO_PLAYBACK_UPGRADE_REQUIRED: return $L('This Silo server needs a newer version of Streamfin to play.');
 		case SILO_PLAYBACK_ENDED_ON_SERVER: return $L('Playback was ended on the Silo server.');
 		default: return err?.message || $L('Failed to load media');
 	}

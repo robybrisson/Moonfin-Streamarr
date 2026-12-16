@@ -1,3 +1,8 @@
+> **Streamfin** — this fork of Moonfin (Streamarr Play + Seerr Discover) is
+> rebranded as Streamfin on webOS (`com.robybrisson.streamfin`). See
+> [FORK_README.md](FORK_README.md). The upstream Moonfin README follows,
+> retained for attribution; Moonfin is by the Moonfin-Client project.
+
 ## Moonfin-Streamarr (fork)
 
 This fork adds Streamarr integration to Moonfin on LG webOS: a **Play**

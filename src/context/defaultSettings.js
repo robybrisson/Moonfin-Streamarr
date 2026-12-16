@@ -453,7 +453,7 @@ export const defaultSettings = withForkDefaults({
 	muteChatBannersDuringPlayback: true,
 	// Synced with no default here, so the TV doesn't stamp one over what another client set. Cast and
 	// the parental rating cap have no screen in this app. Show Technical Details reads null as off and
-	// Recommendation System as Moonfin Recommends.
+	// Recommendation System as Streamfin Recommends.
 	showCastButton: null,
 	detailShowTechnicalDetails: null,
 	recommendationSystemSource: null,

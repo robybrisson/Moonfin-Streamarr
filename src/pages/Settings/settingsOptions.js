@@ -86,7 +86,7 @@ export const getNewReleaseKindOptions = () => [
 ];
 
 export const getFeaturedBarStyleOptions = () => [
-	{ value: 'moonfin', label: $L('Moonfin') },
+	{ value: 'moonfin', label: $L('Streamfin') },
 	{ value: 'makd', label: $L('MakD') },
 	{ value: 'bookshelf', label: $L('Bookshelf') },
 	{ value: 'gallery', label: $L('Gallery') },
@@ -208,7 +208,7 @@ export const getUiScaleOptions = () => [
 export const getScreensaverBackdropOptions = () => [
 	{ value: 'library', label: $L('Library Art') },
 	{ value: 'black', label: $L('Black') },
-	{ value: 'moonfin', label: $L('Moonfin') },
+	{ value: 'moonfin', label: $L('Streamfin') },
 	{ value: 'calm', label: $L('Calm') },
 	{ value: 'neonPulse', label: $L('Neon Pulse') },
 	{ value: 'aurora', label: $L('Aurora') }
@@ -216,7 +216,7 @@ export const getScreensaverBackdropOptions = () => [
 
 export const getScreensaverComponentOptions = () => [
 	{ value: 'none', label: $L('None') },
-	{ value: 'moonfinLogo', label: $L('Moonfin Logo') },
+	{ value: 'moonfinLogo', label: $L('Streamfin Logo') },
 	{ value: 'clock', label: $L('Clock') },
 	{ value: 'runner', label: $L('Runner') }
 ];
@@ -250,11 +250,11 @@ export const getScreensaverPositionOptions = () => [
 
 export const getLoadingAnimationImageOptions = () => [
 	{ value: 'none', label: $L('None') },
-	{ value: 'moonfinLogo', label: $L('Moonfin Logo') },
+	{ value: 'moonfinLogo', label: $L('Streamfin Logo') },
 	{ value: 'spinner', label: $L('Spinner') },
 	{ value: 'runner', label: $L('Runner') },
 	{ value: 'moonPhases', label: $L('Moon Phases') },
-	{ value: 'moonfinPhases', label: $L('Moonfin Phases') },
+	{ value: 'moonfinPhases', label: $L('Streamfin Phases') },
 	{ value: 'neonfinPhases', label: $L('Neonfin Phases') }
 ];
 
@@ -443,7 +443,7 @@ export const getGenresRowItemFilterOptions = () => [
 ];
 
 export const getRecommendationSystemSourceOptions = () => [
-	{ value: 'local', label: $L('Moonfin Recommends') },
+	{ value: 'local', label: $L('Streamfin Recommends') },
 	{ value: 'server', label: $L('Server Recommends') },
 	{ value: 'online', label: $L('TMDb Similarity') },
 	{ value: 'hybrid', label: $L('Hybrid') }
@@ -888,7 +888,7 @@ export const getAccentColorOptions = () => [
 	{ value: '#006400', label: $L('Dark Green') },
 	{ value: '#708090', label: $L('Slate') },
 	{ value: '#4b0082', label: $L('Indigo') },
-	{ value: '#00a4dc', label: $L('Moonfin Cyan') },
+	{ value: '#00a4dc', label: $L('Streamfin Cyan') },
 	{ value: '#ff2e92', label: $L('Neon Magenta') },
 	{ value: '#ffcd75', label: $L('8-bit Gold') }
 ];
@@ -907,7 +907,7 @@ export const getOverlayColorOptions = () => [
 	{ value: 'dark_green', label: $L('Dark Green') },
 	{ value: 'slate', label: $L('Slate') },
 	{ value: 'indigo', label: $L('Indigo') },
-	{ value: 'moonfinCyan', label: $L('Moonfin Cyan') },
+	{ value: 'moonfinCyan', label: $L('Streamfin Cyan') },
 	{ value: 'neonPulseMagenta', label: $L('Neon Magenta') }
 ];
 

@@ -1,10 +1,10 @@
 // Packages the modern and legacy builds together into one webOS ipk or one Tizen wgt, with
 // scripts/bootPage.mjs picking the bundle at launch.
 //
-// The release flavor (the default) carries the earlier Moonfin TV app's identity from packaging/,
-// org.moonfin.webos with its Luna service and MoonfinApp.moonfin with its Smart Hub service, so it
-// installs over that app and keeps its storage. MOONFIN_FLAVOR=test keeps the side-by-side ids
-// (org.moonfin.solidtv, MnfnSolid1.Moonfin) and "SolidTV" in the title.
+// Streamfin (webOS): the release flavor carries its own identity from packaging/,
+// com.robybrisson.streamfin with its Luna service, so it installs beside stock Moonfin
+// with fresh storage. MOONFIN_FLAVOR=test is the side-by-side test id
+// (com.robybrisson.streamfin.test). Tizen keeps the upstream Moonfin identity.
 //
 //   node scripts/package.mjs webos|tizen [--modern <dist>] [--legacy <dist>] [--unsigned]
 //
@@ -81,7 +81,7 @@ if (target === 'webos') {
   const dir = stage('')
   for (const f of ['icon-80.png', 'icon-130.png', 'splash.png']) cpSync(join(meta, f), join(dir, f))
   const appinfo = { ...JSON.parse(readFileSync(join(meta, 'appinfo.json'), 'utf8')), version }
-  if (test) Object.assign(appinfo, { id: 'org.moonfin.solidtv', title: 'Moonfin SolidTV' })
+  if (test) Object.assign(appinfo, { id: 'com.robybrisson.streamfin.test', title: 'Streamfin Test' })
   writeFileSync(join(dir, 'appinfo.json'), JSON.stringify(appinfo, null, 4) + '\n')
   addOta(dir, test ? [] : [[join(meta, 'service'), 'service/']])
   // webOS names a service after its app, so only the release carries the Luna service the app
@@ -91,7 +91,7 @@ if (target === 'webos') {
   tool('ares-package', ares)
   let ipk = join(out, `${appinfo.id}_${version}_all.ipk`)
   if (!test) {
-    const named = join(out, `Moonfin_webOS_v${version}.ipk`)
+    const named = join(out, `Streamfin_webOS_v${version}.ipk`)
     renameSync(ipk, named)
     ipk = named
     // The Homebrew Channel's repository entry, in the shape earlier releases published it.
@@ -100,14 +100,14 @@ if (target === 'webos') {
       version,
       type: 'web',
       title: appinfo.title,
-      appDescription: 'Moonfin is an enhanced Jellyfin client for LG Smart TVs supporting webOS 3+',
-      iconUri: 'https://raw.githubusercontent.com/Moonfin-Client/Smart-TV/main/packaging/webos/icon-130.png',
-      sourceUrl: 'https://github.com/Moonfin-Client/Smart-TV',
+      appDescription: 'Streamfin is a Jellyfin client with Streamarr Play for LG Smart TVs supporting webOS 3+',
+      iconUri: 'https://raw.githubusercontent.com/robybrisson/Moonfin-Streamarr/streamarr-fork/packaging/webos/icon-130.png',
+      sourceUrl: 'https://github.com/robybrisson/Moonfin-Streamarr',
       rootRequired: false,
-      ipkUrl: `Moonfin_webOS_v${version}.ipk`,
+      ipkUrl: `Streamfin_webOS_v${version}.ipk`,
       ipkHash: { sha256: createHash('sha256').update(readFileSync(ipk)).digest('hex') },
     }
-    writeFileSync(join(out, 'org.moonfin.webos.manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
+    writeFileSync(join(out, 'com.robybrisson.streamfin.manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   }
   console.log(`${ipk} (${sizeOf(ipk)})`)
 } else {

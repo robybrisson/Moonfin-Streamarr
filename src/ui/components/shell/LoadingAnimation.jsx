@@ -26,7 +26,7 @@ export default function LoadingAnimation(props) {
   const hasImage = image !== 'none' && !!image
   const palette = MOON_PALETTES[image]
   const moon = palette ? { back: moonBackdrop(px, palette), frames: spriteFrames(moonPhases(px, palette)) } : null
-  const logoSrc = `loading/moonfin-logo-${LOGO_FILES.find((n) => n >= px) || 170}.webp`
+  const logoSrc = `loading/streamfin-logo-${LOGO_FILES.find((n) => n >= px) || 170}.webp`
 
   const [labelArt, setLabelArt] = createSignal(null)
   const [pulse, setPulse] = createSignal(false)

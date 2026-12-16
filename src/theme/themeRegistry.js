@@ -7,7 +7,7 @@ import {parseThemeSpec} from './themeSpec';
 const moonfinTheme = parseThemeSpec({
 	schemaVersion: 1,
 	id: 'moonfin',
-	displayName: 'Moonfin',
+	displayName: 'Streamfin',
 	book: {background: '#FF101010', accent: '#FF00A4DC', primaryText: '#FFFFFFFF'},
 	colors: {
 		background: '#FF101010',

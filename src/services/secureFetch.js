@@ -11,7 +11,7 @@ import {isVega, isWebOS, isXbox} from '../platform';
 import * as settings from '../state/settings.js';
 import {loadShellBridge} from './shellBridge';
 
-const SERVICE_URI = 'luna://org.moonfin.webos.service/fetch';
+const SERVICE_URI = 'luna://com.robybrisson.streamfin.service/fetch';
 
 // Origins where the native path failed and the proxy worked, for the rest of the session.
 const proxyHosts = new Set();

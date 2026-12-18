@@ -190,7 +190,7 @@ const Shell = (props) => {
       if (store.authenticated) openOverlay('party', nav)
     },
     openShuffle() {
-      if (store.authenticated) openOverlay('shuffle', 'shuffle')
+      // streamarr-fork: Surprise Me removed (Roby) — never opens.
     },
     maybeUpdate() {
       if (!shell.update || overlay() || shell.timesUp || !store.authenticated || GATE_ROUTES.indexOf(routePath()) >= 0) return false

@@ -161,7 +161,7 @@ export default function GenresScreen(props) {
     }
     const gr = rows()[row()]
     if (!gr) return
-    if (col() < 0) return surprise(sorted()[row()])
+    if (col() < 0) return // streamarr-fork: no Surprise Me chip
     const card = gr.cards[col()]
     if (card) props.host.openItem(card.raw)
   }
@@ -317,12 +317,6 @@ export default function GenresScreen(props) {
                     <text fontFamily={textFont} fontSize={21} x={27} y={74} color="#ffffff" alpha={0.85}>
                       {gr().meta}
                     </text>
-                    <view x={27} y={162} width={chipW} height={54} borderRadius={27} color="#0000004d">
-                      <view x={15} y={12} width={30} height={30} src="icons/book_casino_rounded.webp" />
-                      <text fontFamily={boldFont} fontSize={21} x={54} y={15} color="#ffffff">
-                        {chipLabel}
-                      </text>
-                    </view>
                   </view>
                   <view x={345} width={cw() - 60 - 345} height={ROW_H}>
                     <view alpha={gr().loading ? 1 : 0}>

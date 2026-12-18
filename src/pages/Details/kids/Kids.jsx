@@ -115,16 +115,11 @@ export default function Kids(props) {
     const sideX = x0 + 844 * k
     const sideW = 324 * k
     const btnH = 113 * k
-    const tiles = d.movie
-      ? [
-          { x: x0, y: rowY, w: keepW, h: 250 * k },
-          { x: sideX, y: rowY, w: sideW, h: 250 * k },
-        ]
-      : [
-          { x: x0, y: rowY, w: keepW, h: 250 * k },
-          { x: sideX, y: rowY, w: sideW, h: btnH },
-          { x: sideX, y: rowY + btnH + 24 * k, w: sideW, h: btnH },
-        ]
+    // streamarr-fork: no Surprise Me tile; Favorite takes the whole side column.
+    const tiles = [
+      { x: x0, y: rowY, w: keepW, h: 250 * k },
+      { x: sideX, y: rowY, w: sideW, h: 250 * k },
+    ]
     let px = 0
     const seasonPills = d.pills
       ? d.seasons.map((n) => {
@@ -223,7 +218,7 @@ export default function Kids(props) {
     const d = view()
     if (z === 'header') return i === 0 ? goHome() : backTo(d.movie ? '/kids/movies' : '/kids/shows')
     if (z === 'tiles' && d.movie) return page.runAction(i ? 'favorite' : hasProgress(d.it) ? 'resume' : 'play')
-    if (z === 'tiles') return page.runAction(['play', 'shuffle', 'favorite'][i])
+    if (z === 'tiles') return page.runAction(['play', 'favorite'][i])
     if (z === 'seasons') return pickSeason(d.seasons[i])
     const at = d.rail[i]
     if (at && d.movie) router.to(...routeForItem(at))
@@ -234,11 +229,11 @@ export default function Kids(props) {
     const z = zone()
     const i = cur()
     if (z === 'header') return !navOnLeft() && focusNav()
-    if (z === 'tiles') return i === 2 ? go('tiles', 1) : go('header', i === 0 ? 0 : 1)
+    if (z === 'tiles') return go('header', i === 0 ? 0 : 1)
     if (z === 'seasons') {
       const L = layout()
       const p = L.seasonPills[i]
-      return go('tiles', L.x0 + p.x + p.w / 2 < L.tiles[1].x ? 0 : 2)
+      return go('tiles', L.x0 + p.x + p.w / 2 < L.tiles[1].x ? 0 : 1)
     }
     return view().pills && view().season != null ? go('seasons', view().seasons.indexOf(view().season)) : go('tiles', 0)
   }
@@ -246,7 +241,7 @@ export default function Kids(props) {
     const z = zone()
     const i = cur()
     if (z === 'header') return go('tiles', 0)
-    if (z === 'tiles') return i === 1 && !view().movie ? go('tiles', 2) : toEpisodes()
+    if (z === 'tiles') return toEpisodes()
     if (z === 'seasons') return go('rail', railIndex())
   }
   const onLeft = () => {
@@ -278,8 +273,7 @@ export default function Kids(props) {
     return [
       { k: 'home', x: x0, y: e.top + 8 * k, w: 150 * k, h: 64 * k, r: 32 * k, color: box },
       { k: 'keep', x: x0, y, w: 820 * k, h: 250 * k, r: 36 * k, color: box },
-      { k: 'surprise', x: x0 + 844 * k, y, w: 324 * k, h: 113 * k, r: 28 * k, color: box },
-      { k: 'love', x: x0 + 844 * k, y: y + 137 * k, w: 324 * k, h: 113 * k, r: 28 * k, color: box },
+      { k: 'love', x: x0 + 844 * k, y, w: 324 * k, h: 250 * k, r: 28 * k, color: box },
     ].concat([0, 1, 2, 3].map((i) => ({ k: `r${i}`, x: x0 + i * 258 * k, y: y + 284 * k, w: CARD_W * k, h: CARD_H * k, r: 26 * k, color: box })))
   }
 
@@ -403,10 +397,10 @@ export default function Kids(props) {
             {ring(isOn('tiles', 0), keep().w, keep().h, 36 * k(), k())}
           </view>
 
-          <For each={d().movie ? [1] : [1, 2]}>
+          <For each={[1]}>
             {(t) => {
               const b = () => L().tiles[t]
-              const love = () => t === 2 || d().movie
+              const love = () => true
               const fg = () => (love() ? K.text : K.onAccent)
               return (
                 <view x={b().x} y={b().y} width={b().w} height={b().h} onPointerOver={point('tiles', t)}>

@@ -1,7 +1,15 @@
 // streamarr-fork: season-strip scrubbing for the Minimalist Episodes section — the picked
-// season loads once focus settles, and OK on a season pill opens the season menu. Moved
+// season loads once focus settles, a short OK on a season pill selects that season's oldest
+// unwatched episode, and holding OK opens the season menu. Moved
 // verbatim out of src/pages/Details/minimalist/Episodes.jsx.
-export function createSeasonScrub({ m, props, pills, tabs, tabCur, active, barScroll, setBarScroll, barW, barInner, pad, pick, enterRail, getBar }) {
+// The oldest episode not yet watched (unaired virtual episodes don't count), else the first.
+export const oldestUnwatchedIndex = (list = [], today = new Date().toISOString().slice(0, 10)) => {
+  const i = list.findIndex((ep) => ep && !(ep.UserData && ep.UserData.Played) &&
+    (!ep._virtual || (ep.PremiereDate && String(ep.PremiereDate).slice(0, 10) <= today)))
+  return i >= 0 ? i : 0
+}
+
+export function createSeasonScrub({ m, props, pills, tabs, tabCur, active, barScroll, setBarScroll, barW, barInner, pad, pick, enterRail, getBar, setCur }) {
   const LARGE_PAD = pad
   // Scrubbing the season strip only moves focus; the season (and its episode rail, artwork
   // and any virtual-episode fetch) loads once focus settles, so holding Left/Right across
@@ -44,9 +52,21 @@ export function createSeasonScrub({ m, props, pills, tabs, tabCur, active, barSc
     const tab = bar && bar.current && bar.current()
     return Number(tab ? tab.id : active())
   }
-  // A plain OK on a season pill opens the season menu at once. IR remotes (Sofabaton) may
-  // send repeats/a quick release instead of a clean keydown-hold, so a hold-only menu is
-  // unreachable there; the menu's first entry selects the season, so short OK loses nothing.
+  // A short OK/click on a season pill picks that season and lands on its oldest unwatched
+  // episode in the rail. The large season menu is hold-only (or the Menu key).
+  const selectOldestUnwatched = () => {
+    cancelPick()
+    const n = focusedSeason()
+    pick(String(n))
+    const list = m.list || []
+    if (list.length && list[0] && list[0].Type === 'Episode') {
+      const i = oldestUnwatchedIndex(list)
+      if (list[i]) { m.startId = list[i].Id; m.openedIn = n }
+      if (setCur) setCur(i)
+    }
+    enterRail()
+    return true
+  }
   const openSeasonMenu = () => {
     if (!props.onSeasonLong) return false
     cancelPick()
@@ -55,5 +75,5 @@ export function createSeasonScrub({ m, props, pills, tabs, tabCur, active, barSc
     return true
   }
 
-  return { cancelPick, schedulePick, flushPick, revealPill, focusedSeason, openSeasonMenu }
+  return { cancelPick, schedulePick, flushPick, revealPill, focusedSeason, openSeasonMenu, selectOldestUnwatched }
 }

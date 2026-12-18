@@ -309,10 +309,12 @@ export default function Episodes(props) {
   // A held OK opens the card's menu, so a card acts on release.
   const hold = holdPress()
   // streamarr-fork: debounced season scrubbing and the season menu on a season pill.
-  const { cancelPick, schedulePick, flushPick, revealPill, openSeasonMenu } = createSeasonScrub({
+  const { cancelPick, schedulePick, flushPick, revealPill, openSeasonMenu, selectOldestUnwatched } = createSeasonScrub({
     m, props, pills, tabs, tabCur, active, barScroll, setBarScroll, barW, barInner, pad: LARGE_PAD,
-    pick: (id) => pick(id), enterRail: () => enterRail(), getBar: () => bar,
+    pick: (id) => pick(id), enterRail: () => enterRail(), getBar: () => bar, setCur,
   })
+  // streamarr-fork: season pill — short OK selects oldest unwatched, held OK opens the menu.
+  const seasonHold = holdPress()
   return (
     <view
       ref={(n) => {
@@ -337,6 +339,7 @@ export default function Episodes(props) {
         if (has) return
         setFocusedPart('')
         hold.cancel()
+        seasonHold.cancel() // streamarr-fork
         cancelPick() // streamarr-fork
       }}
       onUp={() => {
@@ -369,12 +372,17 @@ export default function Episodes(props) {
         }
         return true
       }}
-      // streamarr-fork: capture, so the small TabBar's own OK can't swallow OK on a season pill before
-      // the season menu opens; the release is swallowed so it can't pick from the menu.
-      onCaptureEnter={() => (m.part === 'tabs' ? openSeasonMenu() : false)}
-      onCaptureEnterRelease={() => m.part === 'tabs'}
+      // streamarr-fork: capture, so the small TabBar's own OK can't swallow OK on a season pill.
+      // Short OK/click selects the season's oldest unwatched episode on release; holding OK
+      // (600ms) opens the large season menu, and that release is swallowed by the hold.
+      onCaptureEnter={() => {
+        if (m.part !== 'tabs') return false
+        seasonHold.start('season', () => openSeasonMenu())
+        return true
+      }}
+      onCaptureEnterRelease={() => (m.part === 'tabs' ? seasonHold.end(() => selectOldestUnwatched()) || true : false)}
       onEnter={() => {
-        if (m.part === 'tabs') return openSeasonMenu() // streamarr-fork
+        if (m.part === 'tabs') return true // streamarr-fork: handled in capture above
         if (m.part !== 'rail') return true
         const ep = m.list[cur()]
         if (!ep) return true

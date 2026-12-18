@@ -10,7 +10,8 @@ import { drawAnimePills } from '../detailMarks.js'
 import { PILL_H } from '../../../ui/components/player/animePills.js'
 import { scrimFor } from '../../../utils/scrimImage.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
-import { theme } from '../../../ui/theme.js'
+import { factsPanel, theme } from '../../../ui/theme.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 export const PAD_TOP = 116
 export const PAD_BOTTOM = 58
@@ -57,10 +58,10 @@ export const text = (out, k, x, y, str, size, weight, color, extra) => {
 export const rect = (out, r) => out.rects.push({ r: 0, bw: 0, bc: '#00000000', shadow: null, ...r })
 export const img = (out, im) => out.imgs.push({ r: 0, fit: 'cover', color: '#ffffffff', ...im })
 
-// The facts line's pieces, in the viewer's Metadata Row order: the file size first, the rating on a
-// badge, genres split by bullets, no episode numbers, and a season's episode count only on its screen.
+// The facts line's pieces, in the viewer's Metadata Row order: the rating on a badge, genres split by
+// bullets, no episode numbers, a season's episode count only on its screen, and the file size last.
 const metaItems = (d, seasonScreen) => {
-  const out = d.techSize ? [{ kind: 'text', text: d.techSize }] : []
+  const out = []
   detailMetaLine({
     item: d.item, order: d.settings.detailMetadataOrderTv, hidden: d.settings.hiddenDetailMetadataTv, year: d.year, officialRating: d.officialRating,
     runtime: d.runtime, endsAt: d.endsAt, seasonCount: d.seasonCount, episodeCount: seasonScreen ? d.lists.episodes.length : 0, genres: d.genres,
@@ -73,6 +74,7 @@ const metaItems = (d, seasonScreen) => {
     else if (p.id === 'runtime') out.push({ kind: 'text', text: p.text })
     else if (p.id !== 'episode') out.push(p)
   })
+  if (d.techSize) out.push({ kind: 'text', text: d.techSize })
   return out
 }
 
@@ -188,8 +190,8 @@ const infoColumn = (out, d, x0, top, w, t) => {
       text(out, 'series', x, at + 3, it.SeriesName, 23, 'medium', t.os(0.7))
       x += textWidth(it.SeriesName, 23, 'medium') + 12
     }
-    if (it.ParentIndexNumber !== undefined && it.IndexNumber !== undefined) {
-      const label = `S${it.ParentIndexNumber} E${it.IndexNumber}`
+    const label = seasonEpisodeCode(it)
+    if (label) {
       const pw = 24 + textWidth(label, 16, 'bold')
       // An edge-glow theme edges it in its accent.
       rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.edgeGlow ? { bw: 1, bc: t.accentA(0.5) } : null) })
@@ -362,11 +364,12 @@ export const metadataCells = (item, showsCrew, showsStudios) => {
 }
 
 export const layoutMetadata = (out, cells, left, contentW, top) => {
-  rect(out, { k: 'metaBox', x: left, y: top, w: contentW, h: 100, r: 12, color: theme().os(0.03), bw: 1, bc: theme().os(0.06) })
+  const t = theme()
+  rect(out, { k: 'metaBox', x: left, y: top, w: contentW, h: 100, r: 12, ...factsPanel() })
   const cw = (contentW - 2) / cells.length
   cells.forEach((c, i) => {
     const x = left + 1 + i * cw
-    if (i < cells.length - 1) rect(out, { k: `metaSep${i}`, x: Math.round(x + cw - 1), y: top + 1, w: 1, h: 98, color: theme().os(0.15) })
+    if (i < cells.length - 1) rect(out, { k: `metaSep${i}`, x: Math.round(x + cw - 1), y: top + 1, w: 1, h: 98, color: t.outlinePanels ? t.accentA(0.8) : t.os(0.15) })
     text(out, `metaL${i}`, x + 20, top + 15, String(c.label).toUpperCase(), 15, 'bold', theme().os(0.4), { ls: 0.5 })
     const vw = cw - 40 - (i < cells.length - 1 ? 1 : 0)
     text(out, `metaV${i}`, x + 20, top + 52, clip(c.value, 19, 'regular', vw), 19, 'regular', theme().os(0.85), { maxw: vw + 20 })

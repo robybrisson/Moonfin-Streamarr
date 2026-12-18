@@ -2,7 +2,7 @@
 // server items, so the templates only read plain fields.
 import $L from '../../../services/i18n.js'
 import { getImageUrl, toAbsoluteImageUrl } from '../../../utils/helpers.js'
-import { showsWatchedCheck } from '../../../utils/playedState.js'
+import { showsProgressBar, showsWatchedCheck } from '../../../utils/playedState.js'
 import { serverCountOf } from '../../../utils/mergedCopies.js'
 import { isUnownedSeerrTitle, seerrThumbUrl, seerrWideArtUrl } from '../../../utils/tmdbThumb.js'
 import { getServerUrl } from '../../../services/jellyfinApi.js'
@@ -20,6 +20,7 @@ import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './c
 import { typeBadge } from '../seerr/look.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
 import { libraryTile } from '../../../utils/libraryLook.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 const formatRuntime = (ticks) => {
   if (!isFinite(ticks) || ticks <= 0) return ''
@@ -58,7 +59,7 @@ const indicators = (it, s, hideProgress, hideCount) => {
   const progress = hideProgress ? 0 : ud.PlayedPercentage || 0
   const unplayed = hideCount ? 0 : ud.UnplayedItemCount
   return {
-    progress: show && progress > 0 ? Math.min(100, progress) / 100 : 0,
+    progress: show && showsProgressBar(progress) ? progress / 100 : 0,
     played: show && showsWatchedCheck(it),
     count: show && behavior !== 'hideCount' && !ud.Played && unplayed > 0 ? String(unplayed) : '',
     fav: !!ud.IsFavorite,
@@ -285,11 +286,13 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   else if (externalPoster) image = toAbsoluteImageUrl(externalPoster, serverUrl)
 
   const title = it.Type === 'Episode' || it.Type === 'Season' ? it.SeriesName || it.Name || '' : it.Name || ''
+  const code = it.Type === 'Episode' ? seasonEpisodeCode(it) : ''
+  // Without a code the episode's name still goes under the series name.
   const episodeInfo =
-    it.Type === 'Episode' && it.ParentIndexNumber !== undefined
-      ? `S${it.ParentIndexNumber}:E${it.IndexNumber} - ${it.Name}`
-      : it.Type === 'Season' && it.SeriesName
-        ? it.Name
+    it.Type === 'Episode' && code
+      ? `${code} - ${it.Name}`
+      : (it.Type === 'Episode' || it.Type === 'Season') && it.SeriesName
+        ? it.Name || ''
         : ''
   const musicInfo =
     it.Type === 'MusicAlbum'

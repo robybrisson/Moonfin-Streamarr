@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, untrack } from 'solid-js'
+import { For, createSignal, onCleanup, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import $L from '../../../services/i18n.js'
 import Draw from '../stage/Draw.jsx'
@@ -10,11 +10,14 @@ import MarqueeStrip from './Strip.jsx'
 import TabCells from '../../../ui/components/details/TabCells.jsx'
 import { overviewBox, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
+import { hex } from '../../../ui/color.js'
 import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
+import { pointerFocus } from '../../../app/pointer.js'
 import { isInside, usePage } from '../../../app/PageStack.jsx'
 import { pageToolbar } from '../toolbar.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 import { localeDate } from '../../../utils/dateFormat.js'
 import { cleanOverview } from '../../../utils/overviewText.js'
 import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
@@ -25,13 +28,18 @@ import { orderItemsByIds } from '../collectionPlaylist.js'
 import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
 import { minimalistCardUrl } from '../minimalist/minimalistRules.js'
 import { actionRow } from '../modern/actions.js'
+import { ratingEntries } from '../modern/hero.js'
+import { ratingValues } from '../modern/meta.js'
 import { idleSeerr } from '../seerr.js'
 import { stageMetaLine, stagePieces, stageRatings, txt } from '../stage/layout.js'
-import { CHAPTERS_ID, SEERR_COLLECTION_ID, collectionStops, poster, rowStops, seerrCollectionStop, seerrSeasonsStop } from '../stage/stops.js'
+import { CHAPTERS_ID, SEERR_COLLECTION_ID, poster, rowStops, seerrCollectionStop, seerrSeasonsStop } from '../stage/stops.js'
 import { layoutTab } from '../modern/tabs.js'
 import { apiFor } from '../load.js'
 import { seerrPersonCards } from '../seerrPersonCredits.js'
 import { drawStatusPills, statusPillH } from '../statusPill.js'
+import { collectionTitles } from '../seerrMissingCollectionItems.js'
+import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
+import { collectionGroups, collectionLabel } from '../stage/stageRules.js'
 import { withServer } from '../../../state/libraryRoutes.js'
 import { withoutBlockedItems } from '../../../services/parentalControls.js'
 import { sortFilmography } from '../../../utils/personCredits.js'
@@ -39,14 +47,14 @@ import { frostInfo, frostSeerrGroups, frostSeerrStatus } from '../frost/frostRul
 import { frostColors, groupsTab, wa } from '../frost/layout.js'
 import { reviewMeta, reviewPreview } from '../../../utils/tmdbReviews.js'
 import {
-  MARQUEE_BUTTON_CAP, marqueeAlbumArtist, marqueeByline, marqueeDefaultPick, marqueeEpisodeCode, marqueeEpisodeTitle, marqueeFilmStub,
+  MARQUEE_BUTTON_CAP, marqueeAlbumArtist, marqueeAlbumCurrent, marqueeByline, marqueeCollectionFilms, marqueeEntryAspect, marqueeEntryLine, marqueeDefaultPick, marqueeEpisodeTitle, marqueeFilmStub,
   marqueeHasCover, marqueeKicker, marqueeKickerNote, marqueeMusicStub, marqueePersonLine, marqueePersonTitleCount, marqueePersonTitles,
   marqueePlaylistKinds, marqueeSeasonEpisodes, marqueeSeasonTabs, marqueeSeerrCredits, marqueeSeerrStatusParts, marqueeSeerrStub, marqueeStub,
   marqueeTabLabel, marqueeTabsFor, marqueeVisibleTabs, takeMarqueeOpenOn,
 } from './marqueeRules.js'
 import { PAD_RIGHT, STRIP_H, TAB_H, marqueeLeft, marqueeTop, mediaPieces, stripLayout } from './layout.js'
 import { ROW_GAP, ROW_TITLE_GAP } from '../rowSpacing.js'
-import { backdropBlur, createStopFocus, railCardBox, railHandlers } from '../stage/page.jsx'
+import { backdropBlur, createStopFocus, railCardBox, railHandlers, railPool } from '../stage/page.jsx'
 
 // The Marquee details style: a bar of tabs over the title, the picked one lit by bulbs, then the
 // title, its facts and a strip with Play as a ticket. Each part of the page sits behind its own tab,
@@ -56,7 +64,6 @@ import { backdropBlur, createStopFocus, railCardBox, railHandlers } from '../sta
 const VIEW_H = 1080
 const PAGE_H = 100000
 const SLOTS = 8
-const SLOT_IDS = Array.from({ length: SLOTS }, (_, i) => i)
 const HERO_W = 840
 const SETTLE_MS = 150
 const SCROLL = { y: { duration: 300, easing: 'ease-out' } }
@@ -64,9 +71,17 @@ const OVERVIEW_ID = 'marquee-overview'
 const GROUPS_ID = 'marquee-groups'
 const RETRY_ID = 'marquee-retry'
 const TRACKS_ID = 'marquee-tracks'
+// A playlist entry's row, and its thumbnail's height inside a 16:9 slot.
+const ENTRY_H = 96
+const ENTRY_THUMB_H = 80
+const ENTRY_SLOT = Math.round((ENTRY_THUMB_H * 16) / 9)
 const BIO_ID = 'marquee-bio'
 const SEASONS_ID = 'marquee-seasons'
 const EPISODES_PREFIX = 'marquee-eps-'
+const COLLECTION_ID = 'marquee-collection'
+const SORT_ID = 'marquee-sort'
+const SORT_H = 46
+const SORT_FONT = 19.5
 // The TV card sizes at 1.5x, each with the 8px above it that a focused card's ring reaches into.
 const room = (w, h) => ({ size: { w, h }, gap: Math.round(18 + w * 0.06), clearance: 8, bleed: 30, titleGap: ROW_TITLE_GAP, small: true })
 const WIDE = room(252, 142)
@@ -83,9 +98,10 @@ const NO_CELLS = { cells: [], x: 0, y: 0, show: false }
 const NO_CREDITS = { cast: [], crew: [] }
 const SIMILAR_IDS = /^(stage-collection-\d+|stage-similar|stage-seerr-recommendations|stage-seerr-similar|stage-seerr-collection)$/
 const NONE = { x: 0, y: 0, show: false }
+const NO_SORT = { ...NONE, w: 0, label: '', font: 'roboto' }
 const NO_OV = { ...NONE, text: '', font: 'roboto', box: null }
 // The name each stop's part goes by in refs.
-const PARTS = { tabs: 'tabs', strip: 'strip', [OVERVIEW_ID]: 'overview', [TRACKS_ID]: 'cells' }
+const PARTS = { tabs: 'tabs', strip: 'strip', [OVERVIEW_ID]: 'overview', [TRACKS_ID]: 'cells', [SORT_ID]: 'sort' }
 
 // The backdrop fades into the page along the left and the bottom, so the title reads over any art.
 const MARQUEE_SCRIM = scrimFor((rgb) => [
@@ -118,9 +134,10 @@ export default function Marquee(props) {
   const [tabs, setTabs] = createSignal({ list: [], selected: 'main', loading: false, x: 0, y: 0, w: 1600 })
   const [strip, setStrip] = createSignal({ buttons: [], ticket: false, stub: '', waiting: false, x: 0, y: 0 })
   const [retry, setRetry] = createSignal(NONE)
+  const [sort, setSort] = createSignal(NO_SORT)
   const [ov, setOv] = createSignal(NO_OV)
   const [overviewExpanded, setOverviewExpanded] = createSignal(false)
-  const [slots, setSlots] = createSignal(SLOT_IDS.map(() => NONE))
+  const [slots, setSlots] = createSignal([])
   const [cells, setCells] = createSignal(NO_CELLS)
   const [painted, setPainted] = createSignal(false)
   const tokens = () => props.tokens
@@ -128,9 +145,11 @@ export default function Marquee(props) {
   // State that paint() works out and only the key handlers read.
   const m = {
     id: null, v: null, tab: 'main', seen: new Set(), pickedId: null, posterId: null, steady: 0, lastRow: null, pos: {}, rails: {}, stops: [], contentH: VIEW_H,
-    artist: null, artistAlbums: [], artistFor: null, cellsY: 0,
+    artist: null, artistAlbums: [], artistFor: null, cellsY: 0, films: [],
   }
   const refs = { rails: [], cells: null }
+  const pool = railPool(SLOTS, () => layout())
+  const slotAt = (i) => slots()[i] || NONE
   let root = null
   let settle = null
 
@@ -173,7 +192,10 @@ export default function Marquee(props) {
         m.artist = null
         m.artistAlbums = []
         m.artistFor = null
+        m.films = []
         if (refs.cells) refs.cells.resetCur()
+        // The list starts on its marked track the first time it's entered.
+        m.cellsFresh = true
         // A season or episode page sent here opens on its season with the episode picked.
         const openOn = it.Type === 'Series' ? takeMarqueeOpenOn(it.Id) : null
         if (openOn && openOn.seasonId) {
@@ -222,7 +244,7 @@ export default function Marquee(props) {
   const episodeEntry = (v, shownId) => (e) => {
     const ud = e.UserData || {}
     const pct = ud.PlayedPercentage || 0
-    const left = e.RunTimeTicks > 0 && ud.PlaybackPositionTicks > 0 ? e.RunTimeTicks - ud.PlaybackPositionTicks : 0
+    const left = e.RunTimeTicks > 0 && ud.PlaybackPositionTicks > 0 && !ud.Played ? e.RunTimeTicks - ud.PlaybackPositionTicks : 0
     const sub = [e.RunTimeTicks > 0 ? formatDuration(e.RunTimeTicks) : '', left > 0 ? $L('{time} remaining').replace('{time}', formatDuration(left)) : '']
     return {
       k: e.Id, raw: e, title: marqueeEpisodeTitle(e), subtitle: sub.filter(Boolean).join(' · '), placeholder: e.Name || '',
@@ -245,14 +267,40 @@ export default function Marquee(props) {
     items.length
       ? { id, title, kind: 'poster', ...shape, menu: true, ...extra, entries: items.map((x, i) => ({ ...poster(v.server, v.settings, Boolean(x._seerr))(x, i), subtitle: sub ? sub(x) : '' })) }
       : null
-  // A book's series row opens on the book itself. An audiobook's series has square covers.
+  // A collection's titles for its row. In another order, or with missing titles among them, a later page
+  // can sort in anywhere, so the whole collection is read first. A row already up keeps its titles
+  // meanwhile, since taking it away would drop the focus on it.
+  const collectionFilms = (v) => {
+    const lists = v.lists
+    const c = p.collection() || {}
+    const owned = lists.collectionItems
+    const followsPlay = v.showsSection('playlistOrder')
+    const missing = collectionTitles([], lists.missingCollectionItems, v.settings)
+    const paging = Boolean(c.titles && c.titles.more && !c.titles.stalled) && (followsPlay || missing.length > 0)
+    if (paging && !c.titles.loading) p.loadMoreTitles().then(() => m.id === v.item.Id && layout())
+    if (paging || (followsPlay && !c.index) || (!owned.length && !lists.playListsLoaded)) {
+      const fresh = {}
+      owned.forEach((x) => (fresh[x.Id] = x))
+      return m.films.map((f) => fresh[f.Id] || f)
+    }
+    return (m.films = marqueeCollectionFilms(owned, missing, { followsPlay, sort: lists.collectionSort, index: c.index, entries: c.entries }))
+  }
+  const collectionRow = (v, next) => {
+    const films = collectionFilms(v)
+    return {
+      id: COLLECTION_ID, title: collectionLabel(collectionGroups(v.item, films)), kind: 'poster', menu: true, nearEnd: true, sort: v.lists.collectionSort,
+      start: next ? Math.max(0, films.findIndex((f) => f.Id === next.Id)) : 0, entries: films.map(poster(v.server, v.settings, true)),
+    }
+  }
+  // A book's series row opens on the book itself. An audiobook's series has square covers. A book
+  // opened on its own has the series Details looked up for it.
   const seriesBooksRow = (v) => {
     const series = v.bookSeriesItem
-    const books = (series && series.Members) || []
+    const books = (series && series.Members) || v.lists.seriesBooks || []
     if (books.length < 2) return null
     const it = v.item
     const at = books.findIndex((b) => b.Id === it.Id)
-    const row = titlesRow(v, 'marquee-books', it.SeriesName || series.Name || '', books, it.Type === 'AudioBook' ? SQUARE : POSTER, yearLine, { start: Math.max(0, at) })
+    const row = titlesRow(v, 'marquee-books', it.SeriesName || (series && series.Name) || '', books, it.Type === 'AudioBook' ? SQUARE : POSTER, yearLine, { start: Math.max(0, at) })
     row.entries.forEach((e) => (e.picked = e.raw.Id === it.Id))
     return row
   }
@@ -264,15 +312,31 @@ export default function Marquee(props) {
     const name = m.artist ? m.artist.Name : (marqueeAlbumArtist(it) || {}).name
     return titlesRow(v, 'marquee-artist', name || '', list, SQUARE, (x) => (x.Type === 'MusicAlbum' ? yearLine(x) : ''), { start: at < 0 ? 0 : at + (m.artist ? 1 : 0) })
   }
-  // Uses Modern's track rows, split into two columns that read down for an album.
+  // Uses Modern's track rows, split into two columns that read down for an album. A started album
+  // marks the track Play resumes on, and the list is entered there.
   const trackCells = (it, tracks, W, columns) => {
     if (!tracks.length) return []
-    const laid = layoutTab('tracks', { contentW: W, tracks, item: it, playlistBar: null }).cells
+    const at = it.Type === 'MusicAlbum' ? marqueeAlbumCurrent(it, tracks) : -1
+    const laid = layoutTab('tracks', { contentW: W, tracks, item: it, playlistBar: null }).cells.map((c) => (c.idx === at ? { ...c, current: true } : c))
     if (columns < 2) return laid
     const rows = Math.ceil(laid.length / 2)
     const w = (W - 36) / 2
     return laid.map((c, i) => ({ ...c, x: i < rows ? 0 : w + 36, y: (i % rows) * (c.h + 4), row: i % rows, w, durationX: c.durationX - c.w + w }))
   }
+  // A playlist lists its entries one to a row, each with its thumbnail (a track without its own art
+  // takes its album's cover) and a line under its title.
+  const playlistCells = (v, tracks, W) =>
+    trackCells(v.item, tracks, W, 1).map((c, i) => {
+      const x = c.item
+      const art = (id, tag) => getImageUrl(x._serverUrl || v.server, id, 'Primary', { maxHeight: 160, quality: 80, tag })
+      const tag = x.ImageTags && x.ImageTags.Primary
+      const thumb = tag ? art(x.Id, tag) : x.AlbumId && x.AlbumPrimaryImageTag ? art(x.AlbumId, x.AlbumPrimaryImageTag) : ''
+      const line = marqueeEntryLine(x)
+      return {
+        ...c, y: i * (ENTRY_H + 4), h: ENTRY_H, artist: '', thumb, thumbW: ENTRY_SLOT, thumbH: ENTRY_THUMB_H,
+        imgW: Math.min(ENTRY_THUMB_H * marqueeEntryAspect(x), ENTRY_SLOT), line, lineFont: fontFor(line),
+      }
+    })
   // Places the synopsis, which opens in place once it runs past `lines`, and returns the height it takes.
   const putSynopsis = (text, x, at, w, lines) => {
     if (!text) {
@@ -459,7 +523,7 @@ export default function Marquee(props) {
         }
         if (!compact) {
           let line = ''
-          if (shown.Type === 'Episode') line = [marqueeEpisodeCode(shown), shown.Name].filter(Boolean).join(' · ')
+          if (shown.Type === 'Episode') line = [seasonEpisodeCode(shown), shown.Name].filter(Boolean).join(' · ')
           else if (shown.Type === 'Season' || (type === 'BoxSet' && logo && logo.w)) line = shown.Name || ''
           if (line) {
             y += 15
@@ -479,17 +543,18 @@ export default function Marquee(props) {
             y += 27
           }
 
-          // The facts and ratings follow whatever is shown, the pick or the page itself.
-          const factsOf = target
+          // The facts and ratings follow an episode that's shown, while a picked season keeps the show's.
+          const ownFacts = target && shown.Type !== 'Season'
+          const factsOf = ownFacts
             ? {
                 item: shown, settings: s, runtime: ready ? ready.runtime : '', endsAt: ready ? ready.endsAt : '', upcoming: '', seerr: idleSeerr(), techSize: null,
-                lists: { seasons: [], episodes: shown.Type === 'Season' ? marqueeSeasonEpisodes(lists.seriesEpisodes, shown) : [], episodeRatings: {} },
+                lists: { seasons: [], episodes: [], episodeRatings: {} },
               }
             : { ...v, techSize: null }
           const pieces = stagePieces(factsOf)
           y += 9
           y += stageMetaLine(out, showPills.length ? pieces.filter((pc) => !isPill(pc)) : pieces, L, y, HERO_W, t)
-          const ratingsH = stageRatings(out, target ? { item: shown, settings: s, mdbRatings: [] } : v, L, y + 9, HERO_W, t)
+          const ratingsH = stageRatings(out, ownFacts ? { settings: s, ratings: ratingEntries(ratingValues(shown, s, [])) } : v, L, y + 9, HERO_W, t)
           if (ratingsH) y += 9 + ratingsH
 
           const text = target
@@ -602,7 +667,7 @@ export default function Marquee(props) {
         if (seerrOnly) {
           add(seerrSeasonsStop(v))
           add(byId('stage-cast'))
-        } else if (type === 'BoxSet') collectionStops(v).forEach(add)
+        } else if (type === 'BoxSet') add(collectionRow(v, nextFilm))
         else if (type === 'Series') {
           add(seasonsRow(v, seasons, posterCard && posterCard.Id))
           add(byId('stage-cast'))
@@ -614,7 +679,7 @@ export default function Marquee(props) {
         } else if (type === 'Person') add(titlesRow(v, 'marquee-films', $L('Filmography'), sortFilmography(marqueePersonTitles(lists.similar, mv), s.personPageSortOption), POSTER, roleLine))
         else if (type === 'MusicArtist') add(titlesRow(v, 'marquee-albums', $L('Albums'), byYear(lists.artistAlbums), SQUARE, yearLine))
         else if (type === 'MusicAlbum') listing = { title: $L('Tracks'), cells: trackCells(it, lists.albumTracks, W, 2) }
-        else if (type === 'Playlist') listing = { title: $L('Items'), cells: trackCells(it, playlist, W, 1) }
+        else if (type === 'Playlist') listing = { title: $L('Items'), cells: playlistCells(v, playlist, W) }
         else if (type === 'Book' || type === 'AudioBook') {
           add(seriesBooksRow(v))
           if (type === 'AudioBook') add(byId(CHAPTERS_ID))
@@ -658,7 +723,7 @@ export default function Marquee(props) {
       const railRefs = {}
       const placed = []
       const ts = { size: ROW_TITLE, lh: ROW_LH, ls: 0, color: theme().onSurface, bold: true }
-      let slot = 0
+      pool.begin()
       bottom += 36
       if (status === 'loading' || status === 'empty') {
         txt(out, 'status', L, bottom, status === 'loading' ? $L('Loading...') : $L('No episodes found'), 21, 'medium', ink(0.62), { lh: 29 })
@@ -671,20 +736,29 @@ export default function Marquee(props) {
         stops.push(RETRY_ID)
         bottom += 54 + 36
       } else setRetry(NONE)
+      let sortAt = NO_SORT
       sections.forEach((cfg) => {
-        if (slot >= SLOTS) return
-        const h = refs.rails[slot].draw({ ...cfg, ts, w: W, bleedRight: PAD_RIGHT })
-        placed[slot] = { x: L, y: bottom, show: true }
-        railRefs[cfg.id] = { slot, cfg }
+        const at = pool.slot(cfg.id)
+        if (!pool.has(refs.rails, at)) return
+        // The sort control ends the collection row's title line, and is taller than it.
+        if (cfg.id === COLLECTION_ID && v.showsSection('playlistOrder')) {
+          const label = sortLabel(lists.collectionSort)
+          const w = 18 + Math.ceil(textWidth(label, SORT_FONT, 'bold', themeSpacing())) + 4 + 18
+          const over = (SORT_H - ROW_LH) / 2
+          sortAt = { show: true, x: L + W - w, y: bottom - over, w, label, font: fontFor(label, 'bold') }
+          cfg.titleGap += over
+          pos[SORT_ID] = { y: bottom - over, h: SORT_H }
+          stops.push(SORT_ID)
+        }
+        const h = refs.rails[at].draw({ ...cfg, ts, w: W, bleedRight: PAD_RIGHT })
+        placed[at] = { x: L, y: bottom, show: true }
+        railRefs[cfg.id] = { slot: at, cfg }
         pos[cfg.id] = { y: bottom, h }
         stops.push(cfg.id)
         bottom += h + ROW_GAP
-        slot++
       })
-      for (let i = slot; i < SLOTS; i++) {
-        refs.rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w: W, gap: 0, clearance: 0, titleGap: 0 })
-        placed[i] = NONE
-      }
+      pool.clear(refs.rails)
+      setSort(sortAt)
       if (showPills.length && pos[SEASONS_ID]) {
         const title = railRefs[SEASONS_ID].cfg.title
         const py = pos[SEASONS_ID].y + (ROW_LH - statusPillH()) / 2
@@ -782,6 +856,10 @@ export default function Marquee(props) {
     if (id === OVERVIEW_ID && !(ov().show && ov().box && ov().box.canToggle)) return false
     if (id !== 'tabs' && id !== 'strip' && id !== OVERVIEW_ID && !m.pos[id]) return false
     if (id === 'strip' && !untrack(strip).buttons.length && m.v && m.v.seerrDone) return false
+    if (id === TRACKS_ID && m.cellsFresh && refs.cells) {
+      m.cellsFresh = false
+      refs.cells.setCur(refs.cells.entry())
+    }
     focusZone(id)
     if (id === 'tabs' || id === 'strip' || id === OVERVIEW_ID) {
       setScroll(0)
@@ -804,6 +882,8 @@ export default function Marquee(props) {
         return
       }
       if (i >= stops.length) return
+      // The sort control sits on its row's title line, so only Up from the row stops on it.
+      if (dir === 'down' && stops[i] === SORT_ID) continue
       if (focusStop(stops[i])) return
     }
   }
@@ -908,7 +988,7 @@ export default function Marquee(props) {
         return true
       }}
       onLeft={() => {
-        if ((zone() === OVERVIEW_ID || zone() === GROUPS_ID || zone() === BIO_ID || zone() === RETRY_ID) && navOnLeft()) focusNav()
+        if ((zone() === OVERVIEW_ID || zone() === GROUPS_ID || zone() === BIO_ID || zone() === RETRY_ID || zone() === SORT_ID) && navOnLeft()) focusNav()
         return true
       }}
       onRight={() => true}
@@ -988,6 +1068,36 @@ export default function Marquee(props) {
             {$L('Retry')}
           </text>
         </view>
+        <view
+          ref={(n) => (refs.sort = n)}
+          alpha={sort().show ? 1 : 0}
+          x={sort().x}
+          y={sort().y}
+          width={sort().w}
+          height={SORT_H}
+          borderRadius={tk().isPixel ? 0 : SORT_H / 2}
+          color={wa(theme().onSurface, zone() === SORT_ID ? 0.18 : 0.08)}
+          border={{ width: 2.25, color: hex(zone() === SORT_ID ? tk().focus || '#00a4dcff' : '#00000000') }}
+          onPointerOver={pointerFocus}
+          onEnter={() => {
+            p.onCellSelect({ kind: 'sort' })
+            return true
+          }}
+        >
+          <text
+            y={(SORT_H - 27) / 2 + cssShift(SORT_FONT)}
+            maxWidth={sort().w}
+            contain="width"
+            textAlign="center"
+            fontFamily={sort().font}
+            fontSize={SORT_FONT}
+            lineHeight={27}
+            letterSpacing={themeSpacing()}
+            color={wa(theme().onSurface, zone() === SORT_ID ? 1 : 0.72)}
+          >
+            {sort().label}
+          </text>
+        </view>
         <TabCells
           ref={(n) => (refs.cells = n)}
           x={cells().x}
@@ -1004,19 +1114,21 @@ export default function Marquee(props) {
             else if (dir === 'left' && navOnLeft()) focusNav()
           }}
         />
-        {SLOT_IDS.map((i) => (
-          <StageRail
-            ref={(n) => (refs.rails[i] = n)}
-            x={slots()[i].x}
-            y={slots()[i].y}
-            tokens={tokens()}
-            onRailEdge={onRailEdge}
-            onRailSelect={onRailSelect}
-            onRailLong={onRailLong}
-            onRailFocus={onRailFocus}
-            onRailNearEnd={onRailNearEnd}
-          />
-        ))}
+        <For each={pool.ids()}>
+          {(i) => (
+            <StageRail
+              ref={(n) => (refs.rails[i] = n)}
+              x={slotAt(i).x}
+              y={slotAt(i).y}
+              tokens={tokens()}
+              onRailEdge={onRailEdge}
+              onRailSelect={onRailSelect}
+              onRailLong={onRailLong}
+              onRailFocus={onRailFocus}
+              onRailNearEnd={onRailNearEnd}
+            />
+          )}
+        </For>
       </view>
     </view>
   )

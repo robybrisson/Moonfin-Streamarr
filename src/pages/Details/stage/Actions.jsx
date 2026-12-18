@@ -1,6 +1,6 @@
 import { For, createEffect, createMemo, createSelector, createSignal, on } from 'solid-js'
 import { textWidth } from '../../../ui/components/details/measure.js'
-import { byKey } from '../../../ui/components/details/keyed.js'
+import { byKey, retainedIndex } from '../../../ui/components/details/keyed.js'
 import { cssShift, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { holdPress } from '../../../utils/longPress.js'
@@ -28,6 +28,11 @@ const GONE = { k: '', i: -1, x: 0, y: 0, w: 0, h: 0, r: 0, lead: false, fill: '#
 const lightColor = (b, t) => (b.id === 'favorite' ? '#e50914ff' : t.accent || '#00a4dcff')
 const tint = (b, t) => (b.id === 'favorite' ? '#ff47572e' : t.accentA ? t.accentA(0.18) : '#00a4dc2e')
 
+const centeredLeadW = (b) => Math.min(467, 2 + 10 + 83.5 + 10 + Math.min(332, textWidth(b.label, 21.7, 'bold')) + 26.7 + 2)
+
+// How many buttons a row that starts at the left holds in `w`, led by `first`.
+export const startRowFits = (first, w) => 1 + Math.floor((w - centeredLeadW(first)) / (CENTERED.circle + CENTERED.margin * 2))
+
 export const layoutActions = (buttons, variant, w, leadW) => {
   const list = buttons || []
   if (variant === 'stacked') {
@@ -37,7 +42,7 @@ export const layoutActions = (buttons, variant, w, leadW) => {
   }
   let x = 0
   const placed = list.map((b, i) => {
-    const bw = i === 0 ? Math.min(467, 2 + 10 + 83.5 + 10 + Math.min(332, textWidth(b.label, 21.7, 'bold')) + 26.7 + 2) : CENTERED.circle
+    const bw = i === 0 ? centeredLeadW(b) : CENTERED.circle
     const out = { b, i, x: x + CENTERED.margin, y: i === 0 ? 0 : (CENTERED.h - CENTERED.circle) / 2, w: bw, h: i === 0 ? CENTERED.h : CENTERED.circle, lead: i === 0 }
     x += bw + CENTERED.margin * 2
     return out
@@ -118,8 +123,8 @@ export default function StyledActions(props) {
     return true
   }
   createEffect(
-    on(buttons, (list) => {
-      if (cur() >= list.length) setCur(Math.max(0, list.length - 1))
+    on(buttons, (list, before) => {
+      setCur(retainedIndex(list, before, cur()))
     }),
   )
 

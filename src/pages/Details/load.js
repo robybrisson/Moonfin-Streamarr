@@ -32,6 +32,9 @@ import { getApiForItem } from '../../services/connectionPool.js'
 import { withServer } from '../../state/libraryRoutes.js'
 import { searchedTrailers, searchesForTrailer } from '../../services/youtubeTrailer.js'
 import { detailSettingsStyle } from '../../state/themeTrees.js'
+import { needsSeriesEpisodes } from './screenPick.js'
+import { BOOK_FIELDS, loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
+import { readingOrder } from '../../ui/components/books/bookScreens.js'
 
 const SIMILAR_LIMIT = 20
 const COLLECTION_PAGE_SIZE = 50
@@ -43,7 +46,7 @@ export const emptyLists = () => ({
   seasons: [], episodes: [], seriesEpisodes: [], seriesEpisodesFailed: false, similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
-  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], seerrCredits: null,
+  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], seerrCredits: null, seriesBooks: [],
 })
 
 // An item from another server is read, with everything under it, through that server.
@@ -157,16 +160,30 @@ export const readCollectionTitles = async (titles, id, item) => {
     Fields: 'PrimaryImageAspectRatio,ProductionYear,ProviderIds,People',
   }).catch(() => null)
   titles.loading = false
+  const page = (data && data.Items) || []
+  // Nothing came back, so a caller reading to the end stops here.
+  titles.stalled = !page.length
   if (!data) return []
-  const page = data.Items || []
   titles.fetched += page.length
   titles.more = typeof data.TotalRecordCount === 'number' ? titles.fetched < data.TotalRecordCount : page.length === COLLECTION_PAGE_SIZE
   return withoutBlockedItems(page)
 }
 
+// A book opened on its own finds its series: under its SeriesId when the server names one, else
+// every book in its library carrying its series name.
+const loadSeriesBooks = async (api, book) => {
+  if (book.SeriesId) {
+    const res = await api.getItems({ ParentId: book.SeriesId, Fields: BOOK_FIELDS }).catch(() => null)
+    const books = ((res && res.Items) || []).filter((x) => x.Type === 'Book' || x.Type === 'AudioBook')
+    if (books.length) return books
+  }
+  const series = await loadBookSeries(api, book).catch(() => null)
+  return (series && series.Members) || []
+}
+
 // The page's lists. `set(patch)` merges into the page and `get()` reads the lists back, for the
 // pieces that append.
-export const loadLists = async (data, { set, get, alive, collection, wantsCollections }) => {
+export const loadLists = async (data, { set, get, alive, collection, wantsCollections, wantsBookSeries, screen }) => {
   const api = apiFor(data)
   const id = data.Id
   const t = data.Type
@@ -176,9 +193,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   let boxSetMembers = []
 
   if (t === 'Series') {
-    const style = detailSettingsStyle(s)
-    // Frost reads them once its Episodes tab opens (loadSeriesEpisodes in Details.jsx).
-    const wantsEpisodes = ['v4', 'v5', 'v6', 'v7', 'v10'].indexOf(style) >= 0
+    const wantsEpisodes = needsSeriesEpisodes(screen)
     const [seasonsData, nextUpData, episodesData] = await Promise.all([
       api.getSeasons(id).catch(() => null),
       api.getNextUp(1, id).catch(() => null),
@@ -192,6 +207,13 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     // Marquee's season tabs offer a retry when this fails.
     else if (wantsEpisodes) patch.seriesEpisodesFailed = true
     set(patch)
+  }
+
+  if ((t === 'Book' || t === 'AudioBook') && wantsBookSeries) {
+    loadSeriesBooks(api, data).then((books) => {
+      const shown = withoutBlockedItems(books, fallbackRating)
+      if (alive() && shown.length > 1) set({ seriesBooks: readingOrder(shown) })
+    })
   }
 
   if (t === 'Season') {
@@ -303,7 +325,6 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   for (let i = 0; i < collections.length; i++) {
     const boxSet = collections[i]
     const members = keep(reads[i])
-    if (members.length <= 1) continue
     if (!alive()) return
     set({ parentCollections: get().parentCollections.concat({ id: boxSet.Id, name: boxSet.Name || $L('Collection'), boxSetItem: boxSet, items: members, missingItems: [] }) })
     const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
@@ -332,7 +353,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   }
 
   if (t === 'Person') {
-    const films = await api.getItemsByPerson(id, 50).catch(() => null)
+    const films = await api.getItemsByPerson(id, 100).catch(() => null)
     if (!alive()) return
     if (films) set({ similar: withPersonRoles(keep(films), id) })
   }

@@ -129,6 +129,7 @@ import SubtitleFetchIndicator from '../../ui/components/player/SubtitleFetchIndi
 import { holdSeekSeconds, holdStep } from '../../ui/components/music/heldSeek.js'
 import { createSubtitleSync } from './subtitleSync.js'
 import { siloCanSyncKey } from '../../services/siloSubtitleSync.js'
+import { episodeCode, seasonEpisodeCode } from '../../utils/episodeLabel.js'
 
 // A title from another server plays, and is marked, through that server.
 const apiOf = (item) => getApiForItem(item) || api
@@ -880,7 +881,7 @@ export default function Player(props) {
   function headFor(item) {
     if (s.isLive) return { live: true, name: item.Name || 'Live TV', badge: item.ChannelNumber || '', program: '' }
     const logo = getLogoUrl(item._serverUrl || getServerUrl(), item, { maxWidth: 800, quality: 90 })
-    if (item.SeriesName) return { logo, name: item.SeriesName, line: `S${item.ParentIndexNumber}:E${item.IndexNumber} - ${item.Name}` }
+    if (item.SeriesName) return { logo, name: item.SeriesName, line: [seasonEpisodeCode(item), item.Name].filter(Boolean).join(' - ') }
     return { logo, name: item.Name, line: '' }
   }
   // The program airing on the channel, for the top bar and the timeline, checked every minute.
@@ -1250,7 +1251,7 @@ export default function Player(props) {
       streamarr.prefetchNext(n) // streamarr-fork
       s.nextCard = {
         title: n.Name || '',
-        pill: n.ParentIndexNumber != null && n.IndexNumber != null ? `S${n.ParentIndexNumber}:E${n.IndexNumber}` : '',
+        pill: seasonEpisodeCode(n),
         // streamarr-fork: a stream's fake id has no Jellyfin image.
         image: n._streamarr ? '' : getImageUrl((my.item && my.item._serverUrl) || getServerUrl(), n.Id, 'Primary', { maxWidth: 400, quality: 80 }),
         minimal: settings.get('nextUpBehavior') === 'minimal',
@@ -1292,7 +1293,7 @@ export default function Player(props) {
     if (my.next || !a || a.itemId !== s.itemId) return false
     s.nextCard = {
       title: a.title,
-      pill: `S${a.seasonNumber}:E${a.episodeNumber}`,
+      pill: episodeCode(a.seasonNumber, a.episodeNumber),
       image: '',
       minimal: settings.get('nextUpBehavior') === 'minimal',
       airs: airsText(a.date, new Date(), settings.get('dateFormat')),
@@ -3404,6 +3405,11 @@ export default function Player(props) {
     if (gone) return
     setupLifecycle()
     every(checkSiloToken, SILO_RENEWAL_CHECK_MS)
+    // A paused live stream sends no time updates, but its rewind window keeps growing, so the
+    // rewind buttons can come up while it waits.
+    every(() => {
+      if (s.isLive && s.paused && !s.loading && !my.stopped) updateLiveWindow(my.pos)
+    }, 1000)
     // A route without a start position starts where the item was left.
     const given = props.startPositionTicks != null && props.startPositionTicks !== ''
     const ticks = props.resume === false ? 0 : given ? Number(props.startPositionTicks) || 0 : null

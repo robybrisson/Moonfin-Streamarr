@@ -1,9 +1,9 @@
-import { For, createMemo, createSelector, createSignal } from 'solid-js'
+import { For, createEffect, createMemo, createSelector, createSignal, on } from 'solid-js'
 import { uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { glowShadow } from '../../../ui/theme.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
-import { byKey } from '../../../ui/components/details/keyed.js'
+import { byKey, retainedIndex } from '../../../ui/components/details/keyed.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { clip } from './layout.js'
 import { plumbIndex } from './scroll.js'
@@ -80,6 +80,13 @@ export default function ClassicButtons(props) {
   }
   let self
   let cameFrom = null
+  createEffect(
+    on(placed, (list, before) => {
+      if (before && (before.length !== list.length || before.some((b, i) => b.id !== list[i].id || b.line !== list[i].line))) cameFrom = null
+      setCur(retainedIndex(list, before, cur()))
+      reveal()
+    }),
+  )
   const move = (d) => {
     const b = current()
     const next = placed()[cur() + d]
@@ -191,7 +198,7 @@ export default function ClassicButtons(props) {
                 <view x={b().x} y={b().y} width={157} height={b().h}>
                   <view x={35.5} width={86} height={86} pivot={0.5} transition={GROW} scale={on() ? 1.1 : 1}>
                     <view alpha={t().edgeGlow ? 1 : 0} width={86} height={86} borderRadius={r()} color="#00000000" shadow={edge().glow} />
-                    <view width={86} height={86} borderRadius={r()} color={on() ? t().buttonFocused : t().buttonNormal} />
+                    <view width={86} height={86} borderRadius={r()} color={t().outlinePanels ? '#00000000' : on() ? t().buttonFocused : t().buttonNormal} />
                     <view width={86} height={86} borderRadius={r()} color="#00000001" border={{ width: 1, color: edge().line }} alpha={t().edgeGlow && !on() ? 1 : 0} />
                     <view width={86} height={86} borderRadius={r()} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
                     <view

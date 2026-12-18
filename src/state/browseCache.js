@@ -11,9 +11,9 @@ import { forkCachedFields } from '../streamarr/cacheFork.js' // streamarr-fork
 // streamarr-fork: the fork's Home adds Seerr Discover rows stock Moonfin never had, so a browse cache written
 // by stock restores rows for sections that never include them — and re-saves itself with a fresh
 // timestamp, so the Discover rows never load on a build installed over stock. The fork keeps its
-// own cache key; the stock key is cleaned up as stale.
-const STORAGE_KEY_BROWSE = 'browse_cache_streamarr_v4'
-const STALE_BROWSE_KEYS = ['browse_cache_v4', 'browse_cache_v5', 'browse_cache_v6', 'browse_cache_streamarr_v1', 'browse_cache_streamarr_v2', 'browse_cache_streamarr_v3']
+// own cache key; the stock key is cleaned up as stale. Bumped with upstream's v7 shape change.
+const STORAGE_KEY_BROWSE = 'browse_cache_streamarr_v5'
+const STALE_BROWSE_KEYS = ['browse_cache_v4', 'browse_cache_v5', 'browse_cache_v6', 'browse_cache_v7', 'browse_cache_streamarr_v1', 'browse_cache_streamarr_v2', 'browse_cache_streamarr_v3', 'browse_cache_streamarr_v4']
 
 export const CACHE_TTL_VOLATILE = 5 * 60 * 1000
 export const CACHE_TTL_LIBRARIES = 30 * 60 * 1000
@@ -46,12 +46,23 @@ export const featuredConfigKey = (s = {}) =>
 // The recent rows come out per library or merged by type, and Recently Released holds series,
 // seasons or episodes, so rows stored for one of those mustn't answer for another. shortcut: no
 // merged libraries term since Home reads one server, add one when Home reads merged libraries.
+// Cards hidden on this device leave Continue Watching and Next Up, so rows stored before a hide
+// mustn't answer after it.
+const hiddenTerm = (s) => {
+  const lists = [s.hiddenContinueWatchingItems, s.hiddenNextUpSeries].map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v || ''))
+  if (!lists[0] && !lists[1]) return ''
+  let hash = 5381
+  const text = lists.join('|')
+  for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0
+  return `:hidden-${hash.toString(36)}`
+}
 export const rowConfigKey = (s) => {
   const released = s.recentlyReleasedSeriesType
   return (
     (s.mergeRecentRowsByType ? 'merged-recent' : 'per-library') +
     (released && released !== 'series' ? `:${released}` : '') +
-    (s.hideWatchedInRecentRows === true ? ':hide-watched' : '')
+    (s.hideWatchedInRecentRows === true ? ':hide-watched' : '') +
+    hiddenTerm(s)
   )
 }
 
@@ -184,6 +195,7 @@ const stripItemForCache = (item) => ({
   ParentPrimaryImageTag: item.ParentPrimaryImageTag,
   ParentIndexNumber: item.ParentIndexNumber,
   IndexNumber: item.IndexNumber,
+  IndexNumberEnd: item.IndexNumberEnd,
   ParentThumbItemId: item.ParentThumbItemId,
   ParentBackdropItemId: item.ParentBackdropItemId,
   ParentBackdropImageTags: item.ParentBackdropImageTags,
@@ -222,7 +234,8 @@ const stripItemForCache = (item) => ({
 })
 
 // Enough of the rows to tell whether a write is worth making. Resume and Next Up also fold in how
-// far through each item is, since that's the part that moves while nothing else does.
+// far through each item is, since that's the part that moves while nothing else does. An episode's
+// range counts too, since it can change without the row's shape moving.
 const cacheSignature = (rowData) =>
   rowData
     .map((row) => {
@@ -232,7 +245,7 @@ const cacheSignature = (rowData) =>
           progressSum += (item.UserData && item.UserData.PlayedPercentage) || 0
         })
       }
-      return `${row.id}:${row.items.length}:${(row.items[0] && row.items[0].Id) || ''}:${Math.round(progressSum)}`
+      return `${row.id}:${row.items.length}:${(row.items[0] && row.items[0].Id) || ''}:${Math.round(progressSum)}:${row.items.map((item) => item.IndexNumberEnd ?? '').join(',')}`
     })
     .join('|')
 

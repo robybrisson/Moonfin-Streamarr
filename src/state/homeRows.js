@@ -86,6 +86,18 @@ const ROW_SETTINGS = [
   'radarrCalendarHideDownloaded', 'sonarrCalendarShowDate', 'sonarrCalendarShowEpisodeInfo', 'sonarrCalendarHideDownloaded',
 ]
 export const homeRowsKey = () => JSON.stringify(ROW_SETTINGS.map((k) => settings.get(k)))
+// The key rows built under `key` would have with only this device's hidden lists changed since, which
+// a hide reads again in place. Anything else changed needs the rows built again.
+const HIDDEN_LISTS = ['hiddenContinueWatchingItems', 'hiddenNextUpSeries']
+export const withHiddenLists = (key) => {
+  try {
+    const values = JSON.parse(key)
+    HIDDEN_LISTS.forEach((k) => (values[ROW_SETTINGS.indexOf(k)] = settings.get(k)))
+    return JSON.stringify(values)
+  } catch (e) {
+    return key
+  }
+}
 
 const itemsOf = (res) => (Array.isArray(res) ? res : (res && res.Items) || [])
 
@@ -691,11 +703,8 @@ const loadPicked = async (ctx, section) => {
   return [pageable(row(section.id, title, itemsOf(first), 'poster', { isPluginRow: true, collection }), first, PICKED_ROW_LIMIT, readHead)]
 }
 
-// The enabled sections in the user's order, each a unit Home loads on its own, and what the loaders share.
-// [tried] plans with those settings instead of the saved ones, for Settings' live preview, and
-// leaves the rows Home has shown alone.
-export const planHomeRows = (libraries, tried = null) => {
-  const s = tried || settings.all()
+// The sections [s] puts on Home in the user's order, and which of them are the calendars.
+export const homeSections = (s) => {
   const serverUrl = getServerUrl()
   const others = otherSavedServerKeys(serverUrl, getStore().servers)
   // A layout from a client that predates the seasonal or Watching Now row lacks it, so its own
@@ -731,11 +740,17 @@ export const planHomeRows = (libraries, tried = null) => {
   // The lists the viewer pasted come after every row with a place in the order.
   const custom = !isKidsMode(s) && s.useMoonfinPlugin ? s.customHomeRows || [] : []
   custom.filter((r) => r && r.enabled).forEach((r) => sections.push({ id: `external-${r.id}`, custom: r }))
+  return { sections, charts, calendarIds, calendarsMerged }
+}
 
+// The enabled sections, each a unit Home loads on its own, and what the loaders share.
+// [tried] plans with those settings instead of the saved ones, for Settings' live preview, and
+// leaves the rows Home has shown alone.
+export const planHomeRows = (libraries, tried = null) => {
+  const s = tried || settings.all()
+  const { sections, charts, calendarIds, calendarsMerged } = homeSections(s)
   if (!isKidsMode(s)) addDiscoveryRows(sections) // streamarr-fork: Home is Seerr's Discover view
-
   const audioSort = apiSortBy(s.audioRowsSortBy || 'SortName')
-  if (!tried) noteHomePlan(sections)
   const ownLibs = homeLibraries(libraries) // streamarr-fork: no Streamarr or Music library rows
   const ctx = {
     s,
@@ -803,7 +818,8 @@ const loadSectionRows = async (section, ctx) => {
   if (section.custom) return loadCustom(ctx, section)
   if (CALENDAR_IDS.indexOf(section.id) >= 0) return loadCalendar(ctx, section)
   if (section.id.indexOf('sinceyouwatched') === 0) return loadSinceYouWatchedSection(ctx, section)
-  await ctx.libsReady
+  // Continue Watching and Next Up don't read the libraries, so they don't wait for them.
+  if (['resume', 'nextup', 'continue-nextup'].indexOf(section.id) < 0) await ctx.libsReady
   return LOADERS[section.id](ctx)
 }
 
@@ -860,7 +876,7 @@ export const placeholderRow = (section, ctx) => ({
 export const readHomeSection = async (section, ctx) => {
   try {
     const rows = (await loadSectionRows(section, ctx)).filter((r) => r.items.length)
-    if (!ctx.tried && rows.length) noteHomeRows(section.id, rows)
+    if (!ctx.tried && rows.length) noteHomeRows(section.id, rows, ctx.s)
     return rows
   } catch (e) {
     console.warn('[home] row failed', section.id, e)
@@ -874,18 +890,16 @@ export const loadHomeSection = async (section, ctx) => (await readHomeSection(se
 const LIBRARY_RETRY_DELAYS_MS = [3000, 8000, 20000, 45000]
 let libraryRetry = null
 
-// The rows Home last loaded, by section in Home's order, for Settings' live preview. A reload keeps
-// a section's rows until Home has them again, and another user starts over.
-const shown = { owner: '', order: [], rows: {}, version: 0 }
+// The rows Home last loaded, by section, and the settings each was read with, for Settings' live
+// preview. A reload keeps a section's rows until Home has them again, and another user starts over.
+const shown = { owner: '', rows: {}, readWith: {}, version: 0 }
 const shownListeners = []
-const noteHomePlan = (sections) => {
+export const noteHomeRows = (id, rows, s) => {
   const owner = getServerUrl() + '|' + getUserId()
   if (owner !== shown.owner) shown.rows = {}
   shown.owner = owner
-  shown.order = sections.map((section) => section.id)
-}
-const noteHomeRows = (id, rows) => {
   shown.rows[id] = rows
+  shown.readWith[id] = s
   shown.version++
   shownListeners.slice().forEach((fn) => fn())
 }

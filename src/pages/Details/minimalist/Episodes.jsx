@@ -7,7 +7,7 @@ import { hex } from '../../../ui/color.js'
 import { navOnLeft } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { holdPress } from '../../../utils/longPress.js'
-import { effectiveSeason, groupEpisodesBySeason, seasonOptions } from '../nouveau/nouveauSeasons.js'
+import { effectiveSeason, groupEpisodesBySeason, seasonOptions, showsSeasonTabs } from '../nouveau/nouveauSeasons.js'
 import { minimalistCardUrl } from './minimalistRules.js'
 import { hidesMediaDescription } from '../detailsMedia.js'
 import { formatDuration } from '../../../utils/helpers.js'
@@ -15,6 +15,8 @@ import EpisodeCard, { cardMetrics } from './EpisodeCard.jsx'
 import { cardText, railScroll, revealScroll } from './rail.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { createSeasonScrub } from '../../../streamarr/seasonScrub.js' // streamarr-fork
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
+import { statusDot } from '../../../ui/components/seerr/look.js'
 
 // Season tabs over a rail of episode cards, and nothing else. A tab picks the season and the rail
 // follows. Stage and Premiere draw the same section at their size.
@@ -23,16 +25,18 @@ import { createSeasonScrub } from '../../../streamarr/seasonScrub.js' // streama
 // width, 350 by default, a small card is always 266), `bleedRight` (how far the rail runs on past
 // `w` into the margin on its right), `leftEdge` (the host has something of its own to the left,
 // which then takes Left off the first tab or card, otherwise Left goes to a sidebar or, on a card,
-// wraps), `minimalist` (Minimalist's own page, where a card shows its description, runtime and
-// progress only with the Minimalist Episode Details setting on), `tokens`, `x`, `y`, `alpha`.
+// wraps), `rightEdge` (the same for Right off the last tab or card), `minimalist` (Minimalist's own
+// page, where a card shows its description, runtime and progress only with the Minimalist Episode
+// Details setting on), `tokens`, `x`, `y`, `alpha`.
 // Its node has draw({item, settings, serverUrl, seasons, episodes, seriesEpisodes, nextUp, seerrSeasons, w}), which lays
 // the section out in `w` and returns its height (0 with no episodes to show), contentHeight(), the
 // height draw() last returned, hasTabs(), enter() and setFocus() (where it last left off, else its
 // top), enterTabs(at) and enterRail().
-// Calls onEpisodesEdge(dir) ('up' off the top part, 'down' off the rail, 'left' as above),
+// Calls onEpisodesEdge(dir) ('up' off the top part, 'down' off the rail, 'left' and 'right' as above),
 // onEpisodeSelect(ep) on OK, onEpisodeLong(ep) on a held OK when given, onEpisodesFocus({y, h}) as
-// a part takes focus, in section pixels, onEpisodesResize(h) when a picked season changes it, and
-// onSeasonShown(number) on every draw with the season the rail shows.
+// a part takes focus, in section pixels, onEpisodesResize(h) when a picked season changes it,
+// onSeasonShown(number) on every draw with the season the rail shows, and onSeasonOpen(number) when
+// OK lands on the season that's already showing.
 const SMALL = { w: 266, gap: 20, barH: 63, barGap: 18 }
 const LARGE = { gap: 34, barH: 73, barGap: 10 }
 // The card title steps up a size from this width.
@@ -47,7 +51,7 @@ const NO_PICK = { x: 0, w: 0 }
 const GONE = {
   k: '', idx: -2, x: 0, img: '', title: '', titleFont: 'roboto', titleShift: 0, num: null, numText: '', numFont: 'roboto', numW: 0,
   played: false, current: false, item: null, progress: 0, barX: 0, runtime: '', runtimeFont: 'roboto', runtimeY: 0, overview: '',
-  overviewFont: 'roboto', overviewY: 0, smallShift: 0,
+  overviewFont: 'roboto', overviewY: 0, smallShift: 0, dot: null,
 }
 const DEFAULT_TOKENS = { accent: '#0a84ffff', onAccent: '#ffffffff', focus: '#00a4dcff', os: (a) => `#ffffff${Math.round(a * 255).toString(16)}` }
 
@@ -127,7 +131,9 @@ export default function Episodes(props) {
       // A show only Seerr knows has its seasons in the episodes' place, each opening its request.
       const list = d.seerrSeasons && d.seerrSeasons.length ? d.seerrSeasons : groups.get(season) || []
       m.list = list
-      const showsTabs = numbers.length >= 1 // streamarr-fork: a lone season shows its pill too
+      // streamarr-fork: a lone season shows its pill too (upstream hides a Season page's own);
+      // episodes with no season number at all still get no pill.
+      const showsTabs = numbers.length >= 1 && [...groups.values()].some((eps) => eps.some((e) => e.ParentIndexNumber != null))
       const large = Boolean(props.large)
       const cw = large ? Math.round(props.cardW || 350) : SMALL.w
       const gap = large ? LARGE.gap : SMALL.gap
@@ -188,8 +194,8 @@ export default function Episodes(props) {
       const url = { settings: d.settings, cardWidth: cw / 2 }
       setCards(
         list.map((ep, i) => {
-          // streamarr-fork: SxEy numbers
-          const num = ep.IndexNumber != null ? (ep.ParentIndexNumber != null ? `S${ep.ParentIndexNumber}E${ep.IndexNumber}` : String(ep.IndexNumber)) : null
+          // streamarr-fork: SxEy numbers (upstream's text keeps a multi-episode range)
+          const num = ep.IndexNumber != null ? (ep.ParentIndexNumber != null ? `S${ep.ParentIndexNumber}E${episodeNumberText(ep)}` : episodeNumberText(ep)) : null
           const numW = num ? textWidth(num, mt.num, 'bold') : 0
           const pct = (ep.UserData && ep.UserData.PlayedPercentage) || 0
           const tx = text[i]
@@ -206,6 +212,7 @@ export default function Episodes(props) {
             numFont: fontFor(num || '', 'bold'),
             numW,
             played: Boolean(ep.UserData && ep.UserData.Played),
+            dot: statusDot(ep._seerrStatus, mt.badge),
             current: ep.Id === current,
             item: ep,
             // The bar runs beside the number, clear of it by the inset.
@@ -262,7 +269,7 @@ export default function Episodes(props) {
     reveal()
     notify()
   }
-  // The small bar is entered on its first tab and the large one on the picked season.
+  // Either bar is entered on the picked season, and `at` puts the small one back on the tab it was on.
   const enterTabs = (at) => {
     m.part = 'tabs'
     m.lastPart = 'tabs'
@@ -275,15 +282,16 @@ export default function Episodes(props) {
     }
     if (!bar) return
     bar.setFocus()
-    const tab = tabs()[at] || tabs()[0]
-    m.lastTab = tabs().indexOf(tab)
+    const tab = at != null && tabs()[at]
+    m.lastTab = tab ? at : Math.max(0, tabs().findIndex((x) => x.id === active()))
     // The bar's own focus handler lands on the open tab first, once the focus change applies.
-    Promise.resolve().then(() => tab && bar.select(tab.id))
+    if (tab) Promise.resolve().then(() => bar.select(tab.id))
     notify()
   }
+  // A single tab is no choice, so focus goes to the rail first and Up from it reaches the tab.
   const enter = () => {
-    if (m.lastPart === 'rail' || !hasTabs()) return enterRail()
-    enterTabs(m.lastPart === 'tabs' ? m.lastTab : 0)
+    if (m.lastPart === 'rail' || !hasTabs() || (tabs().length < 2 && m.lastPart !== 'tabs')) return enterRail()
+    enterTabs(m.lastPart === 'tabs' ? m.lastTab : null)
   }
   const edge = (dir) => props.onEpisodesEdge && props.onEpisodesEdge(dir)
   const move = (d) => {
@@ -295,6 +303,7 @@ export default function Episodes(props) {
       return
     }
     if (d < 0 && props.leftEdge) return edge('left')
+    if (d > 0 && props.rightEdge) return edge('right')
     if (d < 0 && navOnLeft()) return focusNav()
     // With nothing out to the side the rail wraps rather than letting focus fall off its end.
     setCur(d < 0 ? n - 1 : 0)
@@ -306,6 +315,11 @@ export default function Episodes(props) {
     const h = m.d ? draw(m.d) : 0
     if (props.onEpisodesResize) props.onEpisodesResize(h)
   }
+  const enterTab = (id) => {
+    if (id !== active()) return pick(id)
+    if (props.onSeasonOpen) props.onSeasonOpen(Number(id))
+  }
+
   // A held OK opens the card's menu, so a card acts on release.
   const hold = holdPress()
   // streamarr-fork: debounced season scrubbing and the season menu on a season pill.
@@ -343,9 +357,12 @@ export default function Episodes(props) {
         cancelPick() // streamarr-fork
       }}
       onUp={() => {
-        // Up from the rail enters the small bar on its first tab.
-        if (m.part === 'rail' && hasTabs()) enterTabs(0)
-        else edge('up')
+        // Up from the rail enters the bar on the picked season.
+        if (m.part === 'rail' && hasTabs()) enterTabs()
+        else {
+          if (tabs().length < 2) m.lastPart = ''
+          edge('up')
+        }
         return true
       }}
       onDown={() => {
@@ -369,7 +386,7 @@ export default function Episodes(props) {
           setTabCur(tabCur() + 1)
           revealPill() // streamarr-fork: debounced pick
           schedulePick(tabs()[tabCur()].id)
-        }
+        } else if (props.rightEdge) edge('right')
         return true
       }}
       // streamarr-fork: capture, so the small TabBar's own OK can't swallow OK on a season pill.
@@ -382,7 +399,7 @@ export default function Episodes(props) {
       }}
       onCaptureEnterRelease={() => (m.part === 'tabs' ? seasonHold.end(() => selectOldestUnwatched()) || true : false)}
       onEnter={() => {
-        if (m.part === 'tabs') return true // streamarr-fork: handled in capture above
+        if (m.part === 'tabs') return true // streamarr-fork: handled in capture above (short OK oldest unwatched, hold menu)
         if (m.part !== 'rail') return true
         const ep = m.list[cur()]
         if (!ep) return true
@@ -415,7 +432,7 @@ export default function Episodes(props) {
         maxW={rw()}
         tokens={props.tokens}
         onTabFocus={(id) => (m.lastTab = Math.max(0, tabs().findIndex((tab) => tab.id === id)))}
-        onTabEnter={pick}
+        onTabEnter={enterTab}
       />
       <view alpha={props.large && tabs().length ? 1 : 0} width={barW()} height={73}>
         <view width={barW()} height={73} borderRadius={square() ? 0 : 36.5} color={t().os(0.08)} />
@@ -471,6 +488,7 @@ export default function Episodes(props) {
           color="#00000001"
           border={{ width: 4, color: hex(t().focus) }}
           alpha={barFocused() ? 1 : 0}
+          pointerSkip
         />
       </view>
       <view y={box().railY} width={viewW()} height={box().railH} clipping>

@@ -1069,6 +1069,21 @@ patch(
   `    const kernings = buildKerningTable(fontData.kernings);`,
   `    const kernings = /* moonfin: kerning comes as a table */ fontData.kerningTable !== undefined ? fontData.kerningTable : buildKerningTable(fontData.kernings);`
 )
+// The file holds each kerning set once and the table its number, since most second glyphs kern like
+// another one. The sets go once they're used, so an atlas that loads again keeps the filled table.
+patch(
+  sdfHandler,
+  '/* moonfin: shared kerning sets */',
+  `    /* moonfin: kerning list let go */ fontData.kernings = null;`,
+  `    /* moonfin: kerning list let go */ fontData.kernings = null;
+    /* moonfin: shared kerning sets */
+    if (fontData.kerningSets !== undefined) {
+        for (const second in kernings) {
+            kernings[second] = fontData.kerningSets[kernings[second]];
+        }
+        fontData.kerningSets = undefined;
+    }`
+)
 
 // The renderer uploads decoded images oldest first, and only one a frame while anything animates,
 // so on Home the row cards waiting in the preload margin went up ahead of the media bar's backdrop
@@ -1334,6 +1349,26 @@ for (const [name, from] of [['Border', 'resGap'], ['RoundedWithBorder', 'resGap'
       ${target}${from} * (1.0 - borderCover) + vec4(U_BORDER_COLOR.rgb, 1.0) * borderCover;`
   )
 }
+
+// A pixel further inside the card and its border than the largest corner radius is always the picture
+// itself, so it skips the corner and border math, which is costly across a screen of card art.
+patch(
+  core + 'shaders/webgl/RoundedWithBorder.js',
+  '/* moonfin: interior fast path */',
+  `      // Degenerate case: no border.`,
+  `      /* moonfin: interior fast path */ vec2 deepN = abs(v_boxUv) - U_NODE.xy;
+      float deep = max(deepN.x, deepN.y) + max(max(U_RADIUS.x, U_RADIUS.y), max(U_RADIUS.z, U_RADIUS.w));
+      if (U_NODE.z > 0.5) {
+        vec2 deepI = abs(v_boxUv + U_INNER_BOX.xy) - U_INNER_BOX.zw;
+        deep = max(deep, max(deepI.x, deepI.y) + max(max(U_INNER_RADIUS.x, U_INNER_RADIUS.y), max(U_INNER_RADIUS.z, U_INNER_RADIUS.w)));
+      }
+      if (deep <= -EDGE_WIDTH) {
+        gl_FragColor = color * u_alpha;
+        return;
+      }
+
+      // Degenerate case: no border.`
+)
 
 // Where there's no createImageBitmap (Chrome 38), an image goes up from an <img>, whose decoded
 // picture stays in memory until a garbage collection takes the element, and an idle TV app rarely

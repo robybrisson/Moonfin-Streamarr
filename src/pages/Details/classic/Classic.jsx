@@ -58,7 +58,10 @@ const themedText = (tx, t, seasonHeader) => {
   return tx.ls || !t.spacing ? out : { ...out, ls: t.spacing }
 }
 
-const zoneKey = (z) => (z ? (z.kind === 'row' ? `row:${z.i}` : z.kind === 'pills' ? `pills:${z.ref}` : z.kind) : '')
+// A row keeps focus by its id, so rows that land late above it don't move focus. A playlist's
+// entries go by place, which their moves and removals set.
+const rowId = (rows, i) => (rows[i] && rows[i].kind !== 'track' ? rows[i].k : `#${i}`)
+const zoneKey = (z, rows) => (z ? (z.kind === 'row' ? `row:${rowId(rows, z.i)}` : z.kind === 'pills' ? `pills:${z.ref}` : z.kind) : '')
 
 const classicTokens = () => {
   const t = theme()
@@ -76,6 +79,7 @@ const classicTokens = () => {
     accentSecondary: t.accentSecondary,
     accentTitles: t.accentTitles,
     edgeGlow: t.edgeGlow,
+    outlinePanels: t.outlinePanels,
     titleGlow: t.titleGlow,
     displayFace: hasDisplayFace(),
     titleSpacing: displaySpacing(),
@@ -222,9 +226,10 @@ export default function Classic(props) {
   const placeZones = (laid) => {
     setContentH(laid.contentH)
     m.zones = laid.zones
-    const kept = m.zoneKey ? m.zones.findIndex((z) => zoneKey(z) === m.zoneKey) : -1
+    const all = laid.rows || untrack(rows)
+    const kept = m.zoneKey ? m.zones.findIndex((z) => zoneKey(z, all) === m.zoneKey) : -1
     m.z = kept >= 0 ? kept : laid.start != null ? laid.start : Math.max(0, m.zones.findIndex((z) => z.kind === 'actions'))
-    m.zoneKey = zoneKey(m.zones[m.z])
+    m.zoneKey = zoneKey(m.zones[m.z], all)
     setPainted(true)
     if (m.pending && m.zones[m.z]) {
       m.pending = false
@@ -332,7 +337,7 @@ export default function Classic(props) {
     const z = (m.zones || [])[i]
     if (!z) return
     m.z = i
-    m.zoneKey = zoneKey(z)
+    m.zoneKey = zoneKey(z, untrack(rows))
     setPersonOvFocus(z.kind === 'personOv')
     if (z.kind === 'overview') {
       if (refs.overview) refs.overview.setFocus()
@@ -380,10 +385,6 @@ export default function Classic(props) {
     const from = zones[m.z]
     for (let i = m.z + step; i >= 0 && i < zones.length; i += step) {
       if (!canFocus(zones[i])) continue
-      // The playlist's centered buttons don't sit over the pills at the left edge, so Down from them
-      // skips the pills for the list, and Up from the pills finds nothing above.
-      if (dir === 'down' && from && from.kind === 'actions' && zones[i].passed && zones.slice(i + 1).some(canFocus)) continue
-      if (dir === 'up' && from && from.passed && zones[i].kind === 'actions') return true
       // Up from the first section lands on the action row's first tile. From a box above, focus takes
       // the tile nearest the box's middle, and the same goes between the person's biography, their
       // Favorite and Display, and the tabs, which enter at the open one.
@@ -418,7 +419,7 @@ export default function Classic(props) {
       const to = z.i + (dir === 'left' ? -1 : 1)
       const next = untrack(rows)[to]
       if (to < 0 || !next || next.kind !== 'track') return
-      m.zoneKey = `row:${to}`
+      m.zoneKey = `row:#${to}`
       m.refocus = true
       page.moveCard(it, dir === 'left' ? -1 : 1)
       return
@@ -431,7 +432,7 @@ export default function Classic(props) {
     if (!z || z.kind !== 'row') return
     const all = untrack(rows)
     const last = !all[z.i + 1] || all[z.i + 1].kind !== 'track'
-    m.zoneKey = `row:${last ? z.i - 1 : z.i}`
+    m.zoneKey = `row:#${last ? z.i - 1 : z.i}`
     m.refocus = true
     page.removePlaylistEntry(c.item)
   }

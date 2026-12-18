@@ -1,8 +1,8 @@
-import { batch, createSignal, mergeProps, untrack } from 'solid-js'
+import { For, Index, Show, batch, createSignal, mergeProps, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import Draw from '../stage/Draw.jsx'
 import { emptyList, finishList } from '../stage/Draw.js'
-import StyledActions from '../stage/Actions.jsx'
+import StyledActions, { startRowFits } from '../stage/Actions.jsx'
 import StageRail from '../stage/Rail.jsx'
 import StageChips from '../stage/Chips.jsx'
 import StageFacts, { factGroups } from '../stage/Facts.jsx'
@@ -14,21 +14,25 @@ import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/se
 import { themeSpacing } from '../../../ui/text.js'
 import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
+import { cursorShown } from '../../../app/pointer.js'
+import { hex } from '../../../ui/color.js'
 import { usePage } from '../../../app/PageStack.jsx'
 import { all } from '../../../state/settings.js'
 import { actionRow } from '../modern/actions.js'
-import { STAGE_BUTTON_CAP, alignDelta, stageTrackChoices, trackProps } from '../stage/stageRules.js'
+import { alignDelta, stageTrackChoices, trackProps } from '../stage/stageRules.js'
 import { collectionStops, personStops, rowStops, seerrCollectionStop, seerrSeasonsStop } from '../stage/stops.js'
 import { seerrBlock } from '../stage/seerrBlock.js'
 import { infoBlock, overviewBlock, posterBlock, titleBlock } from '../stage/blocks.js'
 import { CARD_RADIUS, CATALOGS, NARROW_ACTIONS, OPEN, arrange, blocks, coverAt, indexTree, prune, screenTree, widths } from '../../../theme/screenLayout.js'
 import { detailsTree, personTree } from '../../../state/themeTrees.js'
 import {
-  EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVEAL_CLEARANCE, REVIEWS_ID, SCROLL, SLOTS, SLOT_IDS,
-  SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, seerrParts, spaced, stageLeft,
+  EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVEAL_CLEARANCE, REVIEWS_ID, SCROLL, SLOTS,
+  SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, railPool, seerrParts, spaced, stageLeft,
 } from '../stage/page.jsx'
 import { pageToolbar } from '../toolbar.js'
 import { treeFocus } from './treeFocus.js'
+import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
+import { rgbTriplet } from '../../../ui/themeColor.js'
 
 // A page as the active theme's tree lays it out: the details screen, or a person with `screen` set
 // to 'person'. Its blocks are Stage's parts, so the loading, the rails, the chips and Seerr's panels
@@ -37,6 +41,7 @@ import { treeFocus } from './treeFocus.js'
 const COVER = { resizeMode: { type: 'cover' } }
 // Moonfin Core's sizes, scaled by the 1.67 that takes its TV layout to this screen
 const PART_GAP = 47
+const RAIL_ARROW = 73
 const WIDE_ACTIONS_H = 90 + 37
 // Down past the last part shows the rest of the page this much at a time
 const READ_STEP = 270
@@ -54,6 +59,11 @@ const wrapOf = (clip) => {
   return { wx: lo, ww: Math.max(0, Math.min(clip[1], 3840) - lo), clip: true }
 }
 const NONE = { x: 0, y: 0, show: false, ...OPEN_WRAP }
+// A backdrop's gradient scrims, baked once for each color and side
+const FADE = scrimFor((key) => {
+  const [rgb, side] = key.split('|')
+  return [side === 'bottom' ? { to: 'bottom', rgb, stops: [[0.2, 0], [1, 1]] } : { to: 'right', rgb, stops: [[0, 1], [0.75, 0]] }]
+})
 const NO_OV = { ...NONE, text: '', font: 'roboto', box: null }
 const NO_BACK = { ...NONE, w: 0, h: 0 }
 const NO_PANEL = { ...NONE, list: emptyList(), chip: NO_CHIP, box: NO_BOX }
@@ -112,16 +122,19 @@ export default function Layout(props) {
   const [chips, setChips] = createSignal(NONE)
   const [facts, setFacts] = createSignal(NONE)
   const [ep, setEp] = createSignal(NONE)
-  const [slots, setSlots] = createSignal(SLOT_IDS.map(() => NONE))
+  const [slots, setSlots] = createSignal([])
+  const [railArrows, setRailArrows] = createSignal([])
   const [painted, setPainted] = createSignal(false)
   const tokens = () => props.tokens
 
   // What layout() worked out that placing and the key handlers read
   const m = {
     id: null, v: null, root: untrack(shape).tree, parents: {}, blocks: {}, boxes: {}, shift: {}, bleeds: {}, memory: {}, sizes: {}, parts: {}, rails: {},
-    pieces: [], pos: {}, buttons: [], behind: [], actionsRect: null, contentH: VIEW_H, L: 80, pageW: 1760, slot: 0, build: null, panels: {},
+    pieces: [], pos: {}, railBoxes: {}, buttons: [], behind: [], actionsRect: null, contentH: VIEW_H, L: 80, pageW: 1760, build: null, panels: {},
   }
   const refs = { rails: [] }
+  const pool = railPool(SLOTS, () => m.v && layout())
+  const slotAt = (i) => slots()[i] || NONE
   let root = null
   const { onRailSelect, onRailLong, onRailNearEnd } = railHandlers(p, () => m.rails)
 
@@ -163,7 +176,7 @@ export default function Layout(props) {
       }
       m.v = v
       setPainted(true)
-      paintBackdrop(v)
+      paintBackdrop(v, Boolean(placed().backdrop))
       layout()
     })
 
@@ -238,8 +251,8 @@ export default function Layout(props) {
         add(cfg.id, block.h)
         return
       }
-      if (m.slot >= SLOTS) return
-      const slot = m.slot++
+      const slot = pool.slot(cfg.id)
+      if (!pool.has(refs.rails, slot)) return
       // Drawn with the bleeds it had last time, so placing it seldom has to draw it again
       const bleeds = m.bleeds[cfg.id] || [cfg.bleed || 0, 0]
       m.rails[cfg.id] = { slot, cfg, block: id, w: W, bleeds }
@@ -286,11 +299,11 @@ export default function Layout(props) {
       })
       if (wantsEpisodes) present.episodes = true
       Object.keys(groups).forEach((id) => (present[id] = true))
-      // A person's only button is Favorite, which one only Seerr knows doesn't have
+      // A person's buttons are Favorite and Display
       let personRow = null
       if (personPage) {
         const row = actionRow(v.actionInput)
-        personRow = row.buttons.concat(row.behind).filter((btn) => btn.id === 'favorite')
+        personRow = row.buttons.concat(row.behind).filter((btn) => btn.id === 'favorite' || btn.id === 'personDisplay')
         if (!personRow.length) delete present.actions
       }
 
@@ -302,12 +315,12 @@ export default function Layout(props) {
       m.boxes = laidWidths.byPath
       m.L = L
       m.pageW = pageW
-      // Play and as many circles as fit the cell, with the rest behind the ellipsis
+      // Play and as many circles as fit the cell, up to the viewer's limit, with the rest behind the ellipsis
       const actW = laidWidths.byBlock.actions || pageW
-      const fit = actW >= NARROW_ACTIONS ? STAGE_BUTTON_CAP : 1 + Math.floor((actW + 14.66) / 100.66)
-      const row = personRow
-        ? { buttons: personRow, behind: [] }
-        : actionRow(v.actionInput, { omitTrackButtons: true, buttonCap: Math.max(2, Math.min(STAGE_BUTTON_CAP, fit)), overflowAsMenu: true, longLabels: true })
+      const rowOf = (fit) => actionRow(v.actionInput, { omitTrackButtons: true, buttonCap: Math.max(2, fit), overflowAsMenu: true, longLabels: true })
+      let row = personRow ? { buttons: personRow, behind: [] } : rowOf(actW >= NARROW_ACTIONS ? OPEN : 1 + Math.floor((actW + 14.66) / 100.66))
+      // A wide cell's labeled Play takes the room its label needs, so the circles are counted after it
+      if (!personRow && actW >= NARROW_ACTIONS && row.buttons.length) row = rowOf(startRowFits(row.buttons[0], actW))
       m.behind = row.behind
       m.buttons = row.buttons
       p.setBehind(row.behind)
@@ -322,9 +335,9 @@ export default function Layout(props) {
       m.info = null
       m.poster = null
       m.ov = null
-      m.slot = 0
+      pool.begin()
       place()
-      for (let i = m.slot; i < SLOTS; i++) refs.rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w: pageW, gap: 0, clearance: 0, titleGap: 0 })
+      pool.clear(refs.rails)
     })
 
   // In one batch, so a relayout from outside Details' paint, like a logo's size coming in, runs each
@@ -406,7 +419,7 @@ export default function Layout(props) {
     setFacts(partAt(FACTS_ID))
     setEp(partAt(EPISODES_ID))
 
-    const railSpots = SLOT_IDS.map(() => NONE)
+    const railSpots = []
     Object.keys(m.rails).forEach((id) => {
       const rail = m.rails[id]
       const spot = pos[id]
@@ -420,21 +433,45 @@ export default function Layout(props) {
     })
     setSlots(railSpots)
 
+    // The Magic Remote can't scroll sideways, so a rail of blocks gets an arrow at each end with more past it
+    m.railBoxes = laid.rails
+    const arrows = []
+    Object.keys(laid.rails).forEach((path) => {
+      const r = laid.rails[path]
+      const shift = m.shift[path] || 0
+      const y = r.y + (r.h - RAIL_ARROW) / 2
+      if (shift > 1) arrows.push({ path, dir: -1, x: r.x, y })
+      if (shift < r.reach - 1) arrows.push({ path, dir: 1, x: r.x + r.w - RAIL_ARROW, y })
+    })
+    setRailArrows(arrows)
+
     // Seerr's chip grows with focus, so it draws on its own rather than in the panel's list
     setPanels(PANEL_IDS.map((id) => (pos[id] && m.panels[id] ? { ...pos[id], ...m.panels[id], show: true } : NO_PANEL)))
     setReviewsAt(pos[REVIEWS_ID] && m.reviews ? { ...pos[REVIEWS_ID], show: true, row: m.reviews } : NO_REVIEWS)
 
+    const held = refs.rails.indexOf(activeElement()) >= 0
+    const z = zone()
+    const before = m.pos
+    const was = m.pieces.map((pc) => pc.id)
     m.pieces = pieces
     m.pos = pos
     m.contentH = PAD_TOP + laid.size[1] + PAD_END
-    const z = zone()
-    if (z !== 'actions' && !canFocus(z)) setZone('actions')
+    anchorStop(before)
+    if (z !== 'actions' && !canFocus(z)) refocusGone(was.filter((id) => id === z || canFocus(id)), held)
     // The root holds focus while the buttons aren't there yet. It passes focus to them once they
     // are, or to the first part down the page once Seerr has answered without any.
     else if (z === 'actions' && root && activeElement() === root && (m.actionsRect || v.seerrDone)) enterPage()
   }
 
-  const { focusZone, canFocus, setScroll, focusStop, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
+  // A press moves the rail most of its width
+  const pageRail = (a) => {
+    const r = m.railBoxes[a.path]
+    if (!r) return
+    m.shift[a.path] = Math.max(0, Math.min(r.reach, (m.shift[a.path] || 0) + a.dir * r.w * 0.8))
+    batch(place)
+  }
+
+  const { focusZone, canFocus, setScroll, anchorStop, focusStop, refocusGone, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
     m, refs, p, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], toolbar, ov, expanded: [overviewExpanded, setOverviewExpanded], layout,
     // The tree remembers where focus went, the same for an arrow press as for the Magic Remote.
     onFocused: (z) => tf.noteTreeFocus(tf.blockOf(z)),
@@ -500,14 +537,17 @@ export default function Layout(props) {
   // The overview, the reviews and Seerr's panels hand the arrows they don't use on to here
   const handsOn = () => zone() === OVERVIEW_ID || zone() === REVIEWS_ID || isPanel(zone())
 
+  // The scrim color at the backdrop's strength. Bottom is clear down to a fifth of the way and full
+  // at the bottom, and start is full at the start side and clear three quarters across.
   const scrimView = () => {
     const b = back()
     const base = { x: b.x - b.wx, y: b.y, width: b.w, height: b.h, borderRadius: CARD_RADIUS }
-    const page0 = rgba(theme().page, 0)
     const scrimKind = shape().scrimKind
-    if (scrimKind === 'bottom') return { ...base, colorTop: page0, colorBottom: theme().page }
-    if (scrimKind === 'start') return { ...base, colorLeft: theme().page, colorRight: page0 }
-    return { ...base, color: scrim() }
+    const c = scrim()
+    if (scrimKind !== 'bottom' && scrimKind !== 'start') return { ...base, color: c, src: undefined }
+    const rgb = rgbTriplet(c)
+    const strength = Math.round((parseInt(c.slice(7, 9), 16) / 255) * 100) / 100
+    return { ...base, color: '#ffffffff', src: scrimSrc(FADE(`${rgb}|${scrimKind}`), strength) || undefined }
   }
 
   const view = (
@@ -633,12 +673,14 @@ export default function Layout(props) {
             large
             bleedRight={ep().bleed || 0}
             leftEdge
+            rightEdge
             x={ep().x - ep().wx}
             y={ep().y}
             alpha={ep().show ? 1 : 0}
             tokens={tokens()}
             onEpisodesEdge={onPartEdge}
             onSeasonShown={p.pickSeason}
+            onSeasonOpen={p.openSeason}
             onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
             onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}
             onSeasonLong={(n, sel) => p.onSeasonLong && p.onSeasonLong(n, sel)} // streamarr-fork
@@ -665,20 +707,41 @@ export default function Layout(props) {
             onSelect={(_, c) => p.onCellSelect({ kind: 'review', review: c.review })}
           />
         </Cut>
-        {SLOT_IDS.map((i) => (
-          <Cut at={slots()[i]}>
-            <StageRail
-              ref={(n) => (refs.rails[i] = n)}
-              x={slots()[i].x - slots()[i].wx}
-              y={slots()[i].y}
-              tokens={tokens()}
-              onRailEdge={onRailEdge}
-              onRailSelect={onRailSelect}
-              onRailLong={onRailLong}
-              onRailNearEnd={onRailNearEnd}
-            />
-          </Cut>
-        ))}
+        <For each={pool.ids()}>
+          {(i) => (
+            <Cut at={slotAt(i)}>
+              <StageRail
+                ref={(n) => (refs.rails[i] = n)}
+                x={slotAt(i).x - slotAt(i).wx}
+                y={slotAt(i).y}
+                tokens={tokens()}
+                onRailEdge={onRailEdge}
+                onRailSelect={onRailSelect}
+                onRailLong={onRailLong}
+                onRailNearEnd={onRailNearEnd}
+              />
+            </Cut>
+          )}
+        </For>
+        <Show when={cursorShown()}>
+          <Index each={railArrows()}>
+            {(a) => (
+              <view
+                x={a().x}
+                y={a().y}
+                width={RAIL_ARROW}
+                height={RAIL_ARROW}
+                borderRadius={RAIL_ARROW / 2}
+                color={theme().scrimA(0.6)}
+                border={{ width: theme().cardBorder.w, color: hex(theme().cardBorder.color) }}
+                pointerRing={RAIL_ARROW / 2}
+                onPointerClick={() => pageRail(a())}
+              >
+                <view x={RAIL_ARROW * 0.2} y={RAIL_ARROW * 0.2} width={RAIL_ARROW * 0.6} height={RAIL_ARROW * 0.6} src={a().dir < 0 ? 'icons/chevron_left.webp' : 'icons/chevron_right.webp'} color={theme().os(0.9)} />
+              </view>
+            )}
+          </Index>
+        </Show>
       </view>
     </view>
   )

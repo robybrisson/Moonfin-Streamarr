@@ -32,7 +32,7 @@ import { nouveauMetaPieces } from './nouveauMetaPieces.js'
 import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 import { splitNouveauActions } from './nouveauActionSplit.js'
 import { buildPersonRails } from './nouveauPersonRails.js'
-import { effectiveSeason, groupEpisodesBySeason, seasonOptions } from './nouveauSeasons.js'
+import { effectiveSeason, groupEpisodesBySeason, seasonOptions, showsSeasonTabs } from './nouveauSeasons.js'
 import { HERO, OVERVIEW, SEASONS, clampNouveauNode, nextNouveauNode } from './nouveauFocusChain.js'
 import { HERO_W, layoutHero, skeletonBoxes } from './layout.js'
 import { OVERVIEW_LH, OVERVIEW_W, overviewHeight, pageGeometry, pinFor } from './geometry.js'
@@ -271,7 +271,6 @@ export default function Nouveau(props) {
   const reset = () => {
     m.gen++
     m.picked = null
-    m.seasonEntry = null
     m.expanded = false
     m.play = null
     m.playKey = ''
@@ -339,7 +338,7 @@ export default function Nouveau(props) {
     const startAt = L.startAt || nextUp // streamarr-fork: oldest unwatched aired episode
     const activeSeason = effectiveSeason(numbers, m.picked, startAt && startAt.ParentIndexNumber) // streamarr-fork
     p.pickSeason(activeSeason)
-    const seasonTabs = seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label }))
+    const seasonTabs = isSeries && showsSeasonTabs(it, groups) ? seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label })) : []
 
     // The genres and the badges sit on rows of their own, under the Metadata Row's switches.
     const shown = {}
@@ -360,7 +359,7 @@ export default function Nouveau(props) {
         genreLine,
         reserveGenres: !genreLine && (ty === 'Episode' || isSeason),
         logo,
-        isSeason,
+        companion: isSeason || ty === 'Episode',
         isPerson,
         name: formatInlineTitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode),
         logoSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, true),
@@ -475,6 +474,7 @@ export default function Nouveau(props) {
     const ms =d.mediaSource
     let footH = 0
     m.footFocusables = []
+    m.footBox = null
     if (sec.hasFooter) {
       const streams = (ms && ms.MediaStreams) || []
       const audios = streams.filter((x) => x.Type === 'Audio')
@@ -511,6 +511,8 @@ export default function Nouveau(props) {
       setFootFront({ rects: [], imgs: foot.imgs, texts: foot.texts })
       setFootPieces(foot.focusables.map((f, i) => footPiece(f, i, tok)))
       m.footFocusables = foot.focusables
+      // A footer with nothing to focus is still a stop, read by scrolling through it.
+      m.footBox = footH > 0 ? { x: geo.left, y: sec.footerY, w: geo.viewport, h: footH } : null
       if (untrack(footCur) >= foot.focusables.length) setFootCur(0)
     } else {
       setFootBack(emptyList())
@@ -547,7 +549,7 @@ export default function Nouveau(props) {
     if (node === OVERVIEW) return untrack(ov).show && untrack(ov).canToggle
     if (node === HERO) return untrack(act).buttons.length > 0 && !untrack(act).held
     if (node === SEASONS) return untrack(season).tabs.length > 0
-    if (node === FOOTER) return m.footFocusables.length > 0
+    if (node === FOOTER) return m.footFocusables.length > 0 || Boolean(m.footBox)
     return railOf(node) != null
   }
   const railOf = (node) => untrack(rails).find((r) => r.node === node)
@@ -563,10 +565,7 @@ export default function Nouveau(props) {
     } else if (node === HERO) {
       if (actionsRef) actionsRef.setFocus()
     } else if (node === SEASONS) {
-      // The selector is always entered on its first tab. The bar puts itself on the open season as
-      // it takes focus, so the pick waits for its report.
-      const tabs = untrack(season).tabs
-      m.seasonEntry = tabs[0] && tabs[0].id
+      // The bar puts itself on the open season as it takes focus.
       if (seasonsRef) seasonsRef.setFocus()
     } else {
       const r = railOf(node)
@@ -610,7 +609,7 @@ export default function Nouveau(props) {
     if (node === OVERVIEW) return { sid: node, x: untrack(ov).x, y: untrack(ov).y, w: OVERVIEW_W, h: untrack(ov).h }
     if (node === SEASONS) return { sid: node, x: untrack(season).x, y: untrack(season).y, w: seasonsRef ? seasonsRef.width : 0, h: 63 }
     if (node === FOOTER) {
-      const f = m.footFocusables[untrack(footCur)]
+      const f = m.footFocusables[untrack(footCur)] || m.footBox
       return f && { sid: node, x: f.x, y: f.y, w: f.w, h: f.h }
     }
     const r = railOf(node)
@@ -662,7 +661,7 @@ export default function Nouveau(props) {
     }
   }
 
-  const onActionsEdge = (dir) => {
+  const onEdge = (dir) => {
     if (dir === 'left' && navOnLeft()) focusNav()
   }
   const onAction = (id) => {
@@ -671,14 +670,8 @@ export default function Nouveau(props) {
   }
 
   // The season selector switches only on Enter.
-  const onTabFocus = (id) => {
-    const want = m.seasonEntry
-    m.seasonEntry = null
-    if (want && want !== id && seasonsRef) seasonsRef.select(want)
-  }
   const onTabEnter = (id) => {
-    // Picking the open season again leaves its rail where it is.
-    if (id === untrack(season).active) return
+    if (id === untrack(season).active) return p.openSeason(Number(id))
     m.picked = Number(id)
     layout()
     const r = railOf('rail:episodes')
@@ -690,12 +683,6 @@ export default function Nouveau(props) {
     const rest = rail.cards.length - card.idx
     if (rail.nearEnd === 'titles' && rest <= 8) p.loadMoreTitles()
     if (rail.nearEnd === 'items' && rest <= 8) loadMoreCollectionItems(p.collection(), p.ctx())
-  }
-  // A docked sidebar is reached sideways off a rail's first card. Anywhere else the rail wraps.
-  const onRailEdge = (node, dir) => {
-    if (dir !== 'left') return
-    if (navOnLeft()) focusNav()
-    else node.wrap()
   }
   // A chapter plays from where it starts, an extra or an episode's artwork plays it, an episode's
   // block and the rest open their page.
@@ -776,8 +763,7 @@ export default function Nouveau(props) {
         }
         // Nothing above the overview, so Up goes on to the page and a top bar.
         if (z === OVERVIEW || z === SEASONS || z === FOOTER) return spot('up') || z !== OVERVIEW
-        move('up')
-        return true
+        return move('up')
       }}
       onDown={() => {
         const z = zone()
@@ -788,7 +774,7 @@ export default function Nouveau(props) {
         if (z === OVERVIEW || z === SEASONS || z === FOOTER) {
           // Below the footer's last piece the page shows the rest a step at a time, File Information
           // among it, as far as the focused piece keeps its last 120px under the nav.
-          const f = !spot('down') && z === FOOTER && m.footFocusables[untrack(footCur)]
+          const f = !spot('down') && z === FOOTER && (m.footFocusables[untrack(footCur)] || m.footBox)
           if (f && m.geo) setScroll(Math.min(maxScroll(), scroll() + 270, Math.max(scroll(), f.y + f.h - Math.min(f.h, 120) - m.geo.inset)))
         } else move('down')
         return true
@@ -892,7 +878,7 @@ export default function Nouveau(props) {
           tokens={tokens()}
           onAction={onAction}
           onActionLong={(id) => p.onActionLong(id)}
-          onActionsEdge={onActionsEdge}
+          onActionsEdge={onEdge}
         />
         <TabBar
           ref={(n) => (seasonsRef = n)}
@@ -902,7 +888,6 @@ export default function Nouveau(props) {
           active={season().active}
           maxW={viewport()}
           tokens={tokens()}
-          onTabFocus={onTabFocus}
           onTabEnter={onTabEnter}
           onTabsEdge={(dir) => dir === 'right' && spot('right')}
         />
@@ -934,7 +919,7 @@ export default function Nouveau(props) {
                   view={viewport()}
                   tokens={tokens()}
                   onRailFocus={onRailFocus}
-                  onRailEdge={onRailEdge}
+                  onRailEdge={onEdge}
                   onRailSelect={onRailSelect}
                   onRailLong={onRailLong}
                 />

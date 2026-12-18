@@ -3,6 +3,8 @@ name: Build
 on:
   workflow_dispatch:
   push:
+    # Streamfin fork branch: agent merges get real CI, not just local tests.
+    branches: [streamarr-fork]
     tags:
       - '[0-9]+.[0-9]+.[0-9]+*'
   pull_request:
